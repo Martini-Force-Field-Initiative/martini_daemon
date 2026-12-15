@@ -94,7 +94,6 @@ class LocalMinimizer(Reporter):
     ) -> None:
         # save velocities
         assert self.integrator_index is not None
-        simulation.info("on_reaction Local Minimizer")
         vel = simulation.context.get_velocities()
         pos, box = simulation.context.get_positions()
         if self.write_xtc:
@@ -108,7 +107,6 @@ class LocalMinimizer(Reporter):
         simulation.top.toggle_softcore(reactions, True)
         if self.harmonic_constraints:
             simulation.system.toggle_constraints_as_harmonic_bonds(True)
-        simulation.info("prep done")
         # integrator state setup
         self.reset(vel.shape)
         # set movable
@@ -131,9 +129,7 @@ class LocalMinimizer(Reporter):
         for atom in atoms:
             movable[atom, :] = 1.0
 
-        simulation.info("atoms chosen")
         self.minimizer._set_movable(movable)
-        simulation.info("atoms set")
 
         gcd = math.gcd(self.report_every, 10) if self.report_every > 0 else 10
         remaining = self.minimization_steps
@@ -145,7 +141,6 @@ class LocalMinimizer(Reporter):
             )
             self.report(handle, remaining, simulation, w)
 
-        simulation.info("initial reporting done, minimizing now")
         while remaining > 0:
             c_steps = min(gcd, remaining)
             simulation.context.do_steps(c_steps)
@@ -153,7 +148,6 @@ class LocalMinimizer(Reporter):
             if self.report_every > 0 and remaining % self.report_every == 0:
                 self.report(handle, remaining, simulation, w)
             if self.minimizer._has_converged():
-                simulation.info("minimizer converged")
                 break
 
         if w is not None:
@@ -174,15 +168,11 @@ class LocalMinimizer(Reporter):
             # only move when it's complete
             shutil.move(self.tmp_log, self.min_log)
 
-        simulation.info("minimization over")
         simulation.context.set_velocities(vel)
-        simulation.info("velocities reset")
         if self.harmonic_constraints:
             simulation.system.toggle_constraints_as_harmonic_bonds(False)
         simulation.top.toggle_softcore(reactions, False)
-        simulation.info("preparing to set integrator back")
         simulation.context.set_current_integrator(old_integrator)
-        simulation.info("back")
 
 
 class LocalGradientDescent:
