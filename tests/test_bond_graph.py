@@ -70,17 +70,12 @@ def test_reachable_from(bonds_per_mol: int) -> None:
     n_atoms = 50000
     min_n_mol = 100
     atoms_per_mol = n_atoms // min_n_mol
-    not_taken = list(range(n_atoms))
 
     # some of these molecules may end up ultimately unconnected
     molecules = []
-
-    for i in range(min_n_mol):
-        molecules.append([])
-        for j in range(atoms_per_mol):
-            c = random.choice(not_taken)
-            molecules[i].append(c)
-            not_taken.remove(c)
+    atoms = list(range(n_atoms))
+    random.shuffle(atoms)
+    molecules = [atoms[i : i + atoms_per_mol] for i in range(0, n_atoms, atoms_per_mol)]
 
     start = time()
     bg = BondGraph(n_atoms)

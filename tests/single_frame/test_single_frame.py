@@ -24,11 +24,6 @@ r_tol = 2e-3  # distance tolerance
 # Setting it to 0 will disable that test (only works for ftol).
 # Put an explanation here.
 #
-# CNAP:
-# the only force in it is a 180 degree improper dihedral
-# apparently there is a small relative deviation that's slightly larger than
-# tolerance, but a very small absolute difference and the forces seem to pass
-#
 # cmap:
 # probably different interpolation in OpenMM and GROMACS
 # this is somehow made worse if there are bonds involved?
@@ -40,7 +35,7 @@ r_tol = 2e-3  # distance tolerance
 # if there is a pair of atoms exactly at the LJ cutoff,
 # forces can be 0 or not differently in GROMACS and OpenMM
 
-etol_override = {"CNAP": 3e-5}
+etol_override = {}
 ftol_override = {"cmap": 1e-2, "highres_protein_beta": 1e-4, "cutoff_LJ": 0}
 
 cutoff_nm = 1.1
@@ -151,6 +146,40 @@ class TestSingleFrame:
             )
         sim.finish()
 
+    def run_gmx(self, x: str) -> None:
+        """If no forces.xvg / energies.xvg is found, run GROMACS."""
+        # 1. run gromacs
+        assert os.path.isfile("../gmxrun.sh")
+        with open("stdout.txt", "w") as stdout, open("stderr.txt", "w") as stderr:
+            run(["../gmxrun.sh"], stdout=stdout, stderr=stderr, check=True)
+        assert os.path.isfile("energy.xvg"), f"./gmxrun.sh failure for {x} (E)"
+        assert os.path.isfile("forces.xvg"), f"./gmxrun.sh failure for {x} (F)"
+
+        # 2. compress energies and forces
+        with open("energy.xvg") as f:
+            lines = f.readlines()
+            gmx_energy = float(lines[-1].split()[-1])
+        with open("forces.xvg") as f:
+            lines = f.readlines()
+            gmx_force_line = lines[-1].split()
+            gmx_forces = np.array([float(x) for x in gmx_force_line][1:])
+        np.savez_compressed(
+            "reference.npz",
+            allow_pickle=False,
+            energy=gmx_energy,
+            forces=gmx_forces,
+        )
+
+        # 3. cleanup
+        os.remove("forces.xvg")
+        os.remove("energy.xvg")
+        os.remove("stdout.txt")
+        os.remove("stderr.txt")
+        os.remove("mdout.mdp")
+        for outfile in Path("./").glob("run*"):
+            outfile.unlink()
+
+
     def compare_daemon_gmx(self) -> None:
         """Compare Martini Daemon and GROMACS energies and forces."""
         _, respos, _ = read_geometry(self.respos)
@@ -243,21 +272,13 @@ class TestSingleFrame:
         """Do the single frame test."""
         self.test_name = x
         os.chdir(rootdir)
-        assert os.path.isfile("gmxrun.sh")
         assert os.path.isdir(x)
         os.chdir(x)
-        with open("stdout.txt", "w") as stdout, open("stderr.txt", "w") as stderr:
-            run(["../gmxrun.sh"], stdout=stdout, stderr=stderr, check=True)
-
-        assert os.path.isfile("energy.xvg"), f"./gmxrun.sh failure for {x} (E)"
-        assert os.path.isfile("forces.xvg"), f"./gmxrun.sh failure for {x} (F)"
-        with open("energy.xvg") as f:
-            lines = f.readlines()
-            self.gmx_energy = float(lines[-1].split()[-1])
-        with open("forces.xvg") as f:
-            lines = f.readlines()
-            gmx_force_line = lines[-1].split()
-            self.gmx_forces = np.array([float(x) for x in gmx_force_line][1:])
+        if not os.path.isfile("reference.npz"):
+            self.run_gmx(x)
+        ref = np.load("reference.npz")
+        self.gmx_energy = ref["energy"]
+        self.gmx_forces = ref["forces"]
         self.top = "system.top"
         self.gro = "system.gro"
         if os.path.isfile("respos.gro"):
@@ -266,13 +287,6 @@ class TestSingleFrame:
             self.respos = "system.gro"
         self.apply_constraints()
         self.compare_daemon_gmx()
-        os.remove("energy.xvg")
-        os.remove("forces.xvg")
-        os.remove("stdout.txt")
-        os.remove("stderr.txt")
-        os.remove("mdout.mdp")
-        for outfile in Path("./").glob("run*"):
-            outfile.unlink()
         for outfile in Path("./").glob("out*"):
             outfile.unlink()
         for outfile in Path("./").glob("#*"):

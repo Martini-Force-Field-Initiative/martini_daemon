@@ -1,4 +1,5 @@
 """Test [bondtypes], [angletypes] and [dihedraltypes] parameter lookup."""
+# ruff: noqa: D103
 
 import math
 import os

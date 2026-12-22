@@ -49,8 +49,6 @@ If any questions remain, feel free to open an Issue, so that we can help and als
 To run the test suite:
 
 ```
-# Double precision GROMACS is required, this should be installed first
-source /usr/local/gromacs-2026.1-double/bin/GMXRC
 # (in the root of the repo)
 # make sure additional test dependencies are installed
 pip install .[test]
@@ -76,11 +74,18 @@ The python tests can be found in the `tests` folder in the repo, containing the 
 - `test_periodic_box` - Fuzz the PeriodicBox implementation against mdtraj.
 - `test_bond_graph` - Test the class `BondGraph`, which features things, such as pbc whole.
 
-Note: Running all the tests may take ~10-15 minutes.
+Note: Running all the tests may take ~10 minutes.
 
 If a test does not pass, please open an Issue.
 
 Some single_frame tests have looser tolerances, this is documented at the top of `tests/single_frame/test_single_frame.py`.
+
+If adding new single_frame or replay tests, `gmx_d` must be on path,
+so the test runner can generate `reference.npz` based on GROMACS energies and forces.
+
+If changing an existing single_frame or replay test, or their setup, make sure to
+delete `reference.npz` and rerun the tests, so `gmx_d` gets used to recalculate
+the reference values.
 
 ## Development
 
