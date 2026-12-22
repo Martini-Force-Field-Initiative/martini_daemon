@@ -248,3 +248,26 @@ def test_bond_wildcard(tmp_path: Path) -> None:
         "[ bonds ]\n1 2 1\n",
     )
     assert params(got) == [[0.47, 1250.0]]
+
+
+# === test replacing in bonds/angles/dihedrals ===
+
+
+def test_replacing(tmp_path: Path) -> None:
+    """Test replacing, including with reversal of order."""
+    got = parse(
+        tmp_path,
+        "[ bondtypes ]\nP1 P2 1 0.35 1250\nP2 P1 1 0.4 1000\n",
+        "[ bonds ]\n1 2 1\n",
+    )
+    assert params(got) == [[0.4, 1000]]
+
+
+def test_appending(tmp_path: Path) -> None:
+    """Test type 9 dihedral appending."""
+    got = parse(
+        tmp_path,
+        "[ dihedraltypes ]\n P1 P2 P3 P4 9 0 100 1\nP1 P2 P3 P4 9 0 200 2\n X P2 P3 X 9 0 300\n",
+        "[ dihedrals ]\n1 2 3 4 9",
+    )
+    assert params(got) == [[0, 100, 1], [0, 200, 2]]

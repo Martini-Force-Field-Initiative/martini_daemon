@@ -331,27 +331,31 @@ class System:
         self.__atom_types[atom_type] = (charge, mass, sigma, epsilon)
 
     def __add_bonded_type(
-        self, table: dict, members: tuple[str, ...], type_: int, params: list[Token]
+        self, table: dict, members: tuple[str, ...], type_: int, params: list[Token], replace: bool
     ) -> None:
         self.__assert_no_context()
         keys = {(*members, type_), (*members[::-1], type_)}
         for key in keys:
-            if table.get(key) is None:
-                table[key] = []
-            table[key].append(params)
+            if replace:
+                table[key] = [params]
+            else:
+                if table.get(key) is None:
+                    table[key] = []
+                table[key].append(params)
 
-    def add_bond_type(self, a: str, b: str, type_: int, params: list[Token]) -> None:
+    def add_bond_type(self, a: str, b: str, type_: int, params: list[Token], replace: bool) -> None:
         """
         Add a [bondtypes] entry. It also applies to the reversed order b a.
 
         :param a, b: The bonded atom types, X being a wildcard.
         :param type_: The function type.
         :param params: The unparsed parameter tokens.
+        :param replace: Whether to replace an existing type for the same filter.
         """
-        self.__add_bonded_type(self.bond_types, (a, b), type_, params)
+        self.__add_bonded_type(self.bond_types, (a, b), type_, params, replace)
 
     def add_angle_type(
-        self, a: str, b: str, c: str, type_: int, params: list[Token]
+        self, a: str, b: str, c: str, type_: int, params: list[Token], replace: bool
     ) -> None:
         """
         Add an [angletypes] entry. It also applies to the reversed order c b a.
@@ -359,11 +363,12 @@ class System:
         :param a, b, c: The bonded atom types, X being a wildcard.
         :param type_: The function type.
         :param params: The unparsed parameter tokens.
+        :param replace: Whether to replace an existing type for the same filter.
         """
-        self.__add_bonded_type(self.angle_types, (a, b, c), type_, params)
+        self.__add_bonded_type(self.angle_types, (a, b, c), type_, params, replace)
 
     def add_dihedral_type(
-        self, a: str, b: str, c: str, d: str, type_: int, params: list[Token]
+        self, a: str, b: str, c: str, d: str, type_: int, params: list[Token], replace: bool
     ) -> None:
         """
         Add a [dihedraltypes] entry. It also applies to the reversed order d c b a.
@@ -371,10 +376,11 @@ class System:
         :param a, b, c, d: The bonded atom types, X being a wildcard.
         :param type_: The function type.
         :param params: The unparsed parameter tokens.
+        :param replace: Whether to replace an existing type for the same filter.
         """
-        self.__add_bonded_type(self.dihedral_types, (a, b, c, d), type_, params)
+        self.__add_bonded_type(self.dihedral_types, (a, b, c, d), type_, params, replace)
 
-    def add_pair_type(self, a: str, b: str, type_: int, params: list[Token]) -> None:
+    def add_pair_type(self, a: str, b: str, type_: int, params: list[Token], replace: bool) -> None:
         """
         Add a [pairtypes] entry. It also applies to the reversed order b a.
 
@@ -382,7 +388,7 @@ class System:
         :param type_: The function type.
         :param params: The unparsed parameter tokens.
         """
-        self.__add_bonded_type(self.pair_types, (a, b), type_, params)
+        self.__add_bonded_type(self.pair_types, (a, b), type_, params, replace)
 
     def iterate_atom_types(self) -> Iterable[tuple[str, tuple[float, float]]]:
         """

@@ -14,7 +14,8 @@ class DihedralTypesDirective(Directive):
         params = [tokens[i] for i in range(5, len(tokens))]
         assert isinstance(self.parent, GromacsTopFile)
         try:
-            self.parent.system.add_dihedral_type(a, b, c, d, type_, params)
+            replace = type_ != 9
+            self.parent.system.add_dihedral_type(a, b, c, d, type_, params, replace)
         except ValueError as e:
             raise TokenParseException(tokens[0], f"[{self.get_name()}]: {e}") from None
 

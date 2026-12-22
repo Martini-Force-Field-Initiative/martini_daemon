@@ -93,6 +93,11 @@ class InteractionDirective(Directive, metaclass=ABCMeta):
                     best_count = candidate.count("X")
             if best is not None:
                 for ntokens in best:
+                    if len(ntokens) < min_params or len(ntokens) > max_params:
+                        raise TokenParseException(
+                            ntokens[0] if len(ntokens) > 0 else tokens[-1],
+                            f"Number of params should be between {min_params} and {max_params}, but got {len(ntokens)}.",
+                        )
                     lines.append((len(tokens), len(tokens) + len(ntokens)))
                     for ntoken in ntokens:
                         tokens.append(ntoken)

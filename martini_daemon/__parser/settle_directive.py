@@ -1,4 +1,3 @@
-
 from ..__rust import TokenList, TokenParseException
 from .directive import Directive
 from .gromacs_top_file import register_directive

@@ -56,8 +56,7 @@ class PairsDirective(InteractionDirective):
         sigma, epsilon = self.parent.system.get_sigma_epsilon(*types)
         if self.parent.system.additional_data.get("combination_rule") == 1:
             return [*sigma_epsilon_to_c6_c12(sigma, epsilon * fudgeLJ)]
-        else:
-            return [sigma, epsilon * fudgeLJ]
+        return [sigma, epsilon * fudgeLJ]
 
 
 def register_pair_type(

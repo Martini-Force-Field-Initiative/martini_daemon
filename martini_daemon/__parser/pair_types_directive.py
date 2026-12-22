@@ -12,7 +12,7 @@ class PairTypesDirective(Directive):
         params = [tokens[i] for i in range(3, len(tokens))]
         assert isinstance(self.parent, GromacsTopFile)
         try:
-            self.parent.system.add_pair_type(a, b, type_, params)
+            self.parent.system.add_pair_type(a, b, type_, params, True)
         except ValueError as e:
             raise TokenParseException(tokens[0], f"[{self.get_name()}]: {e}") from None
 

@@ -1,6 +1,9 @@
 import os
+import shutil
 import sys
 from argparse import ArgumentParser
+from importlib.resources import as_file, files
+from pathlib import Path
 from random import random
 from warnings import warn
 
@@ -15,10 +18,6 @@ from .__reporters import FragmentReporter
 from .__rust import BondGraph, TopTrajReader, TopTrajWriter, build_version
 from .__simulation import Simulation
 from .extra import logo, logo_small
-
-from importlib.resources import files, as_file
-from pathlib import Path
-import shutil
 
 
 def print_help(topic: None | str = None) -> int:
