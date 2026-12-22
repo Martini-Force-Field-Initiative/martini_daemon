@@ -179,7 +179,6 @@ class TestSingleFrame:
         for outfile in Path("./").glob("run*"):
             outfile.unlink()
 
-
     def compare_daemon_gmx(self) -> None:
         """Compare Martini Daemon and GROMACS energies and forces."""
         _, respos, _ = read_geometry(self.respos)

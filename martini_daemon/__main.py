@@ -495,6 +495,7 @@ def select(args: list[str]) -> int:
             print(f"File type {ext} not supported, only .toptraj and .frags is.")
     return 0
 
+
 def install(args: list[str]) -> None:
     """Install pkgIndex.tcl and toptraj.so to DATA_DIR/vmd/plugins/toptraj."""
     home = Path.home()
@@ -531,7 +532,8 @@ def install(args: list[str]) -> None:
         print("Appending to .vmdrc")
         with open(vmdrc, "a") as f:
             f.write(
-                ("""
+                (
+                    """
 # VMD plugin path (added by martini_daemon)
 set _plugindir {@PLUGIN_DIR@}; list
 if {[lsearch -exact $auto_path $_plugindir] < 0} {
@@ -541,6 +543,7 @@ if {[lsearch -exact $auto_path $_plugindir] < 0} {
 package require toptraj; list"""
                 ).replace("@PLUGIN_DIR@", str(plugin_dir.absolute()))
             )
+
 
 def main() -> None:
     """Parse arguments and run the right subcommand of the `daemon` CLI."""

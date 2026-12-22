@@ -331,7 +331,12 @@ class System:
         self.__atom_types[atom_type] = (charge, mass, sigma, epsilon)
 
     def __add_bonded_type(
-        self, table: dict, members: tuple[str, ...], type_: int, params: list[Token], replace: bool
+        self,
+        table: dict,
+        members: tuple[str, ...],
+        type_: int,
+        params: list[Token],
+        replace: bool,
     ) -> None:
         self.__assert_no_context()
         keys = {(*members, type_), (*members[::-1], type_)}
@@ -343,7 +348,9 @@ class System:
                     table[key] = []
                 table[key].append(params)
 
-    def add_bond_type(self, a: str, b: str, type_: int, params: list[Token], replace: bool) -> None:
+    def add_bond_type(
+        self, a: str, b: str, type_: int, params: list[Token], replace: bool
+    ) -> None:
         """
         Add a [bondtypes] entry. It also applies to the reversed order b a.
 
@@ -368,7 +375,14 @@ class System:
         self.__add_bonded_type(self.angle_types, (a, b, c), type_, params, replace)
 
     def add_dihedral_type(
-        self, a: str, b: str, c: str, d: str, type_: int, params: list[Token], replace: bool
+        self,
+        a: str,
+        b: str,
+        c: str,
+        d: str,
+        type_: int,
+        params: list[Token],
+        replace: bool,
     ) -> None:
         """
         Add a [dihedraltypes] entry. It also applies to the reversed order d c b a.
@@ -378,9 +392,13 @@ class System:
         :param params: The unparsed parameter tokens.
         :param replace: Whether to replace an existing type for the same filter.
         """
-        self.__add_bonded_type(self.dihedral_types, (a, b, c, d), type_, params, replace)
+        self.__add_bonded_type(
+            self.dihedral_types, (a, b, c, d), type_, params, replace
+        )
 
-    def add_pair_type(self, a: str, b: str, type_: int, params: list[Token], replace: bool) -> None:
+    def add_pair_type(
+        self, a: str, b: str, type_: int, params: list[Token], replace: bool
+    ) -> None:
         """
         Add a [pairtypes] entry. It also applies to the reversed order b a.
 

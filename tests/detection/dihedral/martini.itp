@@ -1,0 +1,19 @@
+; Generated based on: martini_v3.0.0.itp
+
+;;;;; Martini 3 Force Field: Particle definition and LJ interactions
+;;;;;
+;;;;; File updated on 2021-03-29 
+;;;;;
+;;;;; Version: 3.0.0
+;;;;;                                                                                        
+;;;;; Please cite: 
+;;;;;   PCT Souza, et al., Nat. Methods, 2021. DOI: 10.1038/s41592-021-01098-3
+
+[ defaults ]
+1 2 ; sigma-epsilon format of LJ parameters
+
+[ atomtypes ]
+W  72.0 0.000 A 0.0 0.0
+
+[ nonbond_params ]
+     W     W  1 4.700000e-01    4.650000e+00

@@ -1,4 +1,4 @@
-#include "../../../itp/martini_v3.0.0.itp"
+#include "martini.itp"
 
 [ moleculetype ]
 XX 1

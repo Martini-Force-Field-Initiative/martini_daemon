@@ -2,6 +2,7 @@
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -118,3 +119,5 @@ def test_graph(x: str, rootdir: str) -> None:
     top = get_topology("system.top")
     expected = parse_expected("result.json")
     compare(x, top, expected)
+    for outfile in Path("./").glob("#*"):
+        outfile.unlink()

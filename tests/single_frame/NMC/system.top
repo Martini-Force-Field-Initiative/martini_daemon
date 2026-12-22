@@ -1,7 +1,4 @@
-#include "../../../itp/martini_v3.0.0.itp"
-#include "../../../itp/martini_v3.0.0_ions_v1.itp"
-#include "../../../itp/martini_v3.0.0_solvents_v1.itp"
-#include "../../../itp/martini_v3.0.0_sugars_v2.itp"
+#include "martini.itp"
 
 [system]
 400 NMC molecules and counterions with 892 water molecules

@@ -2,21 +2,16 @@
 # ruff: noqa: D103
 
 import math
-import os
 from pathlib import Path
 
 import pytest
 
-import martini_daemon  # noqa: F401 (registers directives and forces)
 from martini_daemon.__core import System
 from martini_daemon.__parser.gromacs_top_file import (
     GromacsTopFile,
     InvalidTopologyError,
 )
 
-ITP = os.path.join(os.path.dirname(__file__), "..", "..", "itp", "martini_v3.0.0.itp")
-
-# four atoms with distinct types, so a lookup on the wrong atoms shows up
 ATOMS = """
 [ atoms ]
 1 P1 1 MOL A 1 0.0 72.0
@@ -36,7 +31,9 @@ def parse(
         types = "[ bondtypes ]\n[ angletypes ]\n[ dihedraltypes ]\n" + types
     top = tmp_path / "system.top"
     top.write_text(
-        f'#include "{os.path.abspath(ITP)}"\n'
+        "[ defaults ]\n1 2\n[ atomtypes ]\n"
+        "P1 72.0 0.0 A 0.0 0.0\nP2 72.0 0.0 A 0.0 0.0\n"
+        "P3 72.0 0.0 A 0.0 0.0\nP4 72.0 0.0 A 0.0 0.0\n"
         f"{types}\n"
         "[ moleculetype ]\nMOL 1\n"
         f"{ATOMS}\n{interactions}\n"

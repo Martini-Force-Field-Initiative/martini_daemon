@@ -1,6 +1,4 @@
-#include "martini_v2.2.itp"
-#include "martini_v2.0_POPC_02.itp"
-#include "martini_v2.0_DOPC_02.itp"
+#include "martini.itp"
 #include "martini_v2.0_CHOL_openmm.itp"
 #include "walp23.itp"
 [ system ]

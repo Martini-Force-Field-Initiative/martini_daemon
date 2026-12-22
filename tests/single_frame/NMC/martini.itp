@@ -1,0 +1,188 @@
+; Generated based on: martini_v3.0.0.itp, martini_v3.0.0_ions_v1.itp, martini_v3.0.0_solvents_v1.itp, martini_v3.0.0_sugars_v2.itp
+
+;;;;; Martini 3 Force Field: Particle definition and LJ interactions
+;;;;;
+;;;;; File updated on 2021-03-29 
+;;;;;
+;;;;; Version: 3.0.0
+;;;;;                                                                                        
+;;;;; Please cite: 
+;;;;;   PCT Souza, et al., Nat. Methods, 2021. DOI: 10.1038/s41592-021-01098-3
+
+[ defaults ]
+1 2 ; sigma-epsilon format of LJ parameters
+
+[ atomtypes ]
+D  72.0 0.000 A 0.0 0.0
+SP3 54.0 0.000 A 0.0 0.0
+SN6 54.0 0.000 A 0.0 0.0
+SP3d 54.0 0.000 A 0.0 0.0
+SQ5n 54.0 0.000 A 0.0 0.0
+SP1r 54.0 0.000 A 0.0 0.0
+TC4 36.0 0.000 A 0.0 0.0
+TQ5 36.0 0.000 A 0.0 0.0
+W  72.0 0.000 A 0.0 0.0
+
+[ nonbond_params ]
+   SP3   SP3  1 4.100000e-01    3.310000e+00
+   SP3   SN6  1 4.100000e-01    2.840000e+00
+   SP3  SP3d  1 4.100000e-01    3.310000e+00
+   SP3  SP1r  1 4.100000e-01    3.070000e+00
+   SP3   TC4  1 3.780000e-01    1.450000e+00
+   SN6   SN6  1 4.100000e-01    3.070000e+00
+  SP3d   SN6  1 4.100000e-01    2.840000e+00
+  SP1r   SN6  1 4.100000e-01    3.070000e+00
+   SN6   TC4  1 3.660000e-01    1.600000e+00
+   TC4   TC4  1 3.400000e-01    1.510000e+00
+  SP3d   TC4  1 3.780000e-01    1.450000e+00
+  SP1r   TC4  1 3.780000e-01    1.450000e+00
+  SP3d  SP3d  1 4.100000e-01    3.070000e+00
+  SP3d  SP1r  1 4.100000e-01    3.070000e+00
+  SP1r  SP1r  1 4.100000e-01    2.840000e+00
+     D     D  1 5.000000e-01    4.090000e+00
+     D  SQ5n  1 4.470000e-01    4.500000e+00
+     D   TQ5  1 4.250000e-01    4.700000e+00
+   TQ5  SQ5n  1 3.730000e-01    3.600000e+00
+  SQ5n  SQ5n  1 4.100000e-01    4.080000e+00
+   TQ5   TQ5  1 3.540000e-01    1.180000e+00
+     W   SP3  1 4.250000e-01    4.030000e+00
+     W   SN6  1 4.250000e-01    3.830000e+00
+     W   TC4  1 3.930000e-01    1.120000e+00
+     W     W  1 4.700000e-01    4.650000e+00
+     W  SP3d  1 4.250000e-01    3.830000e+00
+     W  SP1r  1 4.250000e-01    3.830000e+00
+     W     D  1 4.650000e-01    7.600000e+00
+     W   TQ5  1 3.850000e-01    1.146000e+01
+     W  SQ5n  1 4.250000e-01    7.930000e+00
+   SP3     D  1 4.300000e-01    5.531000e+00
+   SN6     D  1 4.300000e-01    5.183000e+00
+  SP3d     D  1 4.300000e-01    5.531000e+00
+  SP1r     D  1 4.300000e-01    5.204000e+00
+   TC4     D  1 4.650000e-01    9.700000e-01
+   SP3   TQ5  1 3.650000e-01    8.446000e+00
+   SN6   TQ5  1 3.650000e-01    7.968000e+00
+  SP3d   TQ5  1 3.650000e-01    8.446000e+00
+  SP1r   TQ5  1 3.650000e-01    8.036000e+00
+   TC4   TQ5  1 4.380000e-01    2.605000e+00
+   SP3  SQ5n  1 4.100000e-01    6.589000e+00
+   SN6  SQ5n  1 4.100000e-01    6.240000e+00
+  SP3d  SQ5n  1 4.100000e-01    6.849000e+00
+  SP1r  SQ5n  1 4.100000e-01    6.272000e+00
+   TC4  SQ5n  1 4.230000e-01    1.928000e+00
+
+; === NA, from martini_v3.0.0_ions_v1.itp ===
+;;;;; Martini 3 - Database of ions and charged molecules.
+;;;;;  
+;;;;; File updated on 2021-03-29
+;;;;;
+;;;;; Version: 3.0.0_v1
+;;;;;                                                                                     
+;;;;; This collection contains the models included as part of the Martini 3 publication: 
+;;;;;   PCT Souza, et al., Nat. Methods, 2021. DOI: 10.1038/s41592-021-01098-3            
+
+;;;;;;;;; SIMPLE IONS (1 bead)
+
+;;;;;; Sodium ion
+
+[moleculetype]
+; molname 	nrexcl
+   NA 		1
+
+[atoms]
+;id 	type 	resnr 	residu 	atom 	cgnr 	charge
+ 1 	TQ5 	1 	ION 	NA 	1 	1.0 
+; === W, from martini_v3.0.0_solvents_v1.itp ===
+;;;;; Martini 3 - Database of solvents
+;;;;;  
+;;;;; File updated on 2021-03-29
+;;;;;
+;;;;; Version: 3.0.0_v1
+;;;;;                                                                                     
+;;;;; This collection contains the models included as part of the Martini 3 publication: 
+;;;;;   PCT Souza, et al., Nat. Methods, 2021. DOI: 10.1038/s41592-021-01098-3 
+
+;;;;;; WATER (representing 4 molecules)
+
+[ moleculetype ]
+; molname  	nrexcl
+  W  	    	1
+
+[ atoms ]
+;id     type    resnr   residu  atom    cgnr    charge
+ 1      W      1        W       W      1       0
+; === NMC, from martini_v3.0.0_sugars_v2.itp ===
+; Martini 3 carbohydrate residues (10/07/22)
+; Monosaccharides
+; -------------------
+; GLC - beta-D-glucose
+; MAN - beta-D-mannose
+; GAL - beta-D-galactose
+; FRUF - beta-D-fructofuranose
+; LFUC - beta-L-fucose
+; LRHA - beta-L-rhamnose
+; RIBF - beta-D-ribofuranose
+; XYL - beta-D-xylopyranose
+; INO - (myo)-inositol
+; GLA - beta-D-glucuronic acid
+; GYN - beta-D-N-acetylglucosamine
+; NMC - beta-D-N-acetylneuraminic acid
+; --------------------
+; Disaccharides
+; LAC - lactose (mapped as glc4-beta1-gal)
+; SUCR - sucrose (mapped as fruf-alpha2,1-glc)
+; TREH - trehalose (mapped as glc-alpha1-glc)
+
+[ moleculetype ]
+; molname    nrexcl
+  NMC        1
+
+[ atoms ]
+; nr type resnr residue atom cgnr charge mass
+  1   SN6   1     NMC    A    1     0     54
+  2   SN6   1     NMC    B    2     0     54
+  3   SP1r  1     NMC    C    3     0     54
+;  4   SP3   1     NMC    D    4     0     0 ; carboxylate
+  4   SQ5n  1     NMC    D    4    -1.0   0 ;deprotonated at pH 7
+  5   SP3d  1     NMC    E    5     0     54 ; amide
+  6   SP3   1     NMC    F    6     0     54 ; tail
+  7   TC4   1     NMC   VS    7     0     0
+
+#ifndef CONST
+[ bonds ]
+; i j funct length   fk
+  2 5   1   0.3841     6000
+  3 6   1   0.31395    11500
+#endif
+
+#ifdef CONST
+[ constraints ]
+; i j funct length   fk
+  2 5   1   0.3841
+  3 6   1   0.31395
+#endif
+
+[ constraints ]
+ ; i j funct length
+   1 2   1    0.334
+   2 3   1    0.381
+   1 3   1    0.424
+
+[ angles ]
+; i  j  k  funct  angle  fc
+  2  3  6    10     114  80 ; B_C_F
+  1  2  5    10     83   80 ; A_B_E
+
+[ dihedrals ]
+5 1 2 3  2  6  40 ; dih_E
+6 1 2 3  2  9  80 ; dih_F
+
+[ exclusions ]
+7 1 2 3 4
+4 1 2 3 5 6
+5 4 7
+
+[ virtual_sitesn ]
+7 1 1 2 3
+
+[ virtual_sites3 ]
+4 3 2 1 4  -0.15 1.0 2.068
