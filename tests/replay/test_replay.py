@@ -58,7 +58,13 @@ def load_checkpoint(
 
 def get_chk(top: str, gro: str) -> tuple[str, PeriodicBox, np.ndarray, np.ndarray]:
     """Get a simulation checkpoint based on a single modification frame, based on top and gro."""
-    sim = Simulation(top, gro, 0, reporters=[CheckpointReporter(), ReactionReporter()])
+    sim = Simulation(
+        top,
+        gro,
+        0,
+        reporters=[CheckpointReporter(), ReactionReporter()],
+        platform="Reference",
+    )
     sim.step(0, traj=False, dm=True)
     sim.current_step = 1
     sim.step(0, traj=True, dm=False)
