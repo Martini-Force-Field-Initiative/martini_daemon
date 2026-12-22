@@ -36,6 +36,19 @@ class Pairs(BondedForce):
 
         return [q_prod, c6, c12]
 
+    def flag_atom_change(
+        self, atom_id: int, change_charge: bool = False
+    ) -> None:
+        if not change_charge:
+            return
+        fudgeQQ = self.system.additional_data.get("fudgeQQ")
+        for _, (members, params) in self.iterate_bonds():
+            if atom_id in members:
+                q1 = self.system.get_charge(members[0])
+                q2 = self.system.get_charge(members[1])
+                params[0] = q1 * q2 * fudgeQQ
+                self._destroy()
+
     @classmethod
     def uses_pbc(cls) -> bool:
         return True

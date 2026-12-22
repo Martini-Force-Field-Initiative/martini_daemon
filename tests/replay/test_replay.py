@@ -27,7 +27,7 @@ def rootdir(request: pytest.FixtureRequest) -> str:
     return os.path.dirname(request.path)
 
 
-tests = ["update_redefine", "update_redefine_exclusion", "change_to_U"]
+tests = ["update_redefine", "update_redefine_exclusion", "change_to_U", "pairs_recharge"]
 
 
 def load_checkpoint(
