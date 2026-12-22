@@ -74,7 +74,7 @@ The python tests can be found in the `tests` folder in the repo, containing the 
 - `test_periodic_box` - Fuzz the PeriodicBox implementation against mdtraj.
 - `test_bond_graph` - Test the class `BondGraph`, which features things, such as pbc whole.
 
-Note: Running all the tests may take ~10 minutes.
+Note: Running all the tests may take ~5 minutes.
 
 If a test does not pass, please open an Issue.
 

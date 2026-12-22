@@ -17,7 +17,7 @@ from martini_daemon import (
 )
 
 e_tol = 1e-5  # energy relative tolerance
-f_tol = 2e-4  # force relative tolerance
+f_tol = 1e-5  # force relative tolerance
 
 
 # == CONFIG ==
@@ -70,17 +70,32 @@ def get_chk(top: str, gro: str) -> tuple[str, PeriodicBox, np.ndarray, np.ndarra
 
 def run_gromacs(x: str) -> tuple[float, np.ndarray]:
     """Get GROMACS energy and force for the system in the current directory."""
-    with open("stdout.txt", "w") as stdout, open("stderr.txt", "w") as stderr:
-        run(["../gmxrun.sh"], stdout=stdout, stderr=stderr, check=True)
-    assert os.path.isfile("energy.xvg"), f"./gmxrun.sh failure for {x} (E)"
-    assert os.path.isfile("forces.xvg"), f"./gmxrun.sh failure for {x} (F)"
-    with open("energy.xvg") as f:
-        lines = f.readlines()
-        gmx_energy = float(lines[-1].split()[-1])
-    with open("forces.xvg") as f:
-        lines = f.readlines()
-        gmx_force_line = lines[-1].split()
-        gmx_forces = np.array([float(x) for x in gmx_force_line][1:])
+    if os.path.isfile("reference.npz"):
+        ref = np.load("reference.npz")
+        gmx_energy = ref["energy"]
+        gmx_forces = ref["forces"]
+    else:
+        with open("stdout.txt", "w") as stdout, open("stderr.txt", "w") as stderr:
+            run(["../gmxrun.sh"], stdout=stdout, stderr=stderr, check=True)
+        assert os.path.isfile("energy.xvg"), f"./gmxrun.sh failure for {x} (E)"
+        assert os.path.isfile("forces.xvg"), f"./gmxrun.sh failure for {x} (F)"
+        with open("energy.xvg") as f:
+            lines = f.readlines()
+            gmx_energy = float(lines[-1].split()[-1])
+        with open("forces.xvg") as f:
+            lines = f.readlines()
+            gmx_force_line = lines[-1].split()
+            gmx_forces = np.array([float(x) for x in gmx_force_line][1:])
+        np.savez_compressed(
+            "reference.npz", allow_pickle=False, energy=gmx_energy, forces=gmx_forces
+        )
+        os.remove("mdout.mdp")
+        os.remove("energy.xvg")
+        os.remove("forces.xvg")
+        os.remove("stdout.txt")
+        os.remove("stderr.txt")
+        for filename in glob.glob("./run*"):
+            os.remove(filename)
     return gmx_energy, gmx_forces
 
 
@@ -114,14 +129,7 @@ def test_replay(x: str, rootdir: str) -> None:
     )
 
     # cleanup
-    for filename in glob.glob("./run*"):
-        os.remove(filename)
     for filename in glob.glob("./out*"):
         os.remove(filename)
     for filename in glob.glob("./#*"):
         os.remove(filename)
-    os.remove("mdout.mdp")
-    os.remove("energy.xvg")
-    os.remove("forces.xvg")
-    os.remove("stdout.txt")
-    os.remove("stderr.txt")

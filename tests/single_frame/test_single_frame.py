@@ -147,7 +147,7 @@ class TestSingleFrame:
         sim.finish()
 
     def run_gmx(self, x: str) -> None:
-        """If no forces.xvg / energies.xvg is found, run GROMACS."""
+        """Run GROMACS to generate references.npz."""
         # 1. run gromacs
         assert os.path.isfile("../gmxrun.sh")
         with open("stdout.txt", "w") as stdout, open("stderr.txt", "w") as stderr:
