@@ -2,3 +2,7 @@ An equilibrated box with a coarse grained (elastic network) protein.
 
 Implemented for this test:
 Vsite n type 2
+
+Protein: KLK4 + elastic network applied using martinize2
+
+Original .pdb was generated using the SwissModel server (thus is CC-BY-SA 4.0), template PDB 6KBR chain A.

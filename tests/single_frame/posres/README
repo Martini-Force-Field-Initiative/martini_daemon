@@ -1,5 +1,7 @@
 An equilibrated box with a coarse grained (elastic network) protein with
 position restraints.
 
-posres.gro contains the position restraint coordinates, and they are
+respos.gro contains the position restraint coordinates, and they are
 slightly displaced manually (compared to system.gro) for a few atoms.
+
+Same protein as "elastic". See ../elastic/README for more details.
