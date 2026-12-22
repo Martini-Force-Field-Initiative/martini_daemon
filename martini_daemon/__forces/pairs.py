@@ -36,9 +36,7 @@ class Pairs(BondedForce):
 
         return [q_prod, c6, c12]
 
-    def flag_atom_change(
-        self, atom_id: int, change_charge: bool = False
-    ) -> None:
+    def flag_atom_change(self, atom_id: int, change_charge: bool = False) -> None:
         if not change_charge:
             return
         fudgeQQ = self.system.additional_data.get("fudgeQQ")

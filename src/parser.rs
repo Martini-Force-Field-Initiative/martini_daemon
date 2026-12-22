@@ -113,21 +113,21 @@ impl Token {
                 ))),
             },
             "float" => match content.parse::<f64>() {
-                Ok(f) => f.into_py_any(py),
+                Ok(f) if f.is_finite() => f.into_py_any(py),
                 _ => Err(PyErr::new::<TokenParseException, _>((
                     Some(self_.unbind().clone_ref(py)),
                     format!("Expected float, got {}.", content),
                 ))),
             },
             "positive" => match content.parse::<f64>() {
-                Ok(f) if f > 0.0 => f.into_py_any(py),
+                Ok(f) if f.is_finite() && f > 0.0 => f.into_py_any(py),
                 _ => Err(PyErr::new::<TokenParseException, _>((
                     Some(self_.unbind().clone_ref(py)),
                     format!("Expected positive non-zero number, got {}.", content),
                 ))),
             },
             "degree" => match content.parse::<f64>() {
-                Ok(degrees) => {
+                Ok(degrees) if degrees.is_finite() => {
                     let mut radians = f64::to_radians(degrees);
                     while radians < -f64::consts::PI {
                         radians += f64::consts::TAU;
@@ -413,9 +413,17 @@ impl Lexer {
 
         // go token by token
         let mut i = 0;
+        let mut replaced = 0;
         while i < toks.len() {
             let tok = toks[i].borrow(py);
             if let Some(val) = self.defines.get(&tok.content) {
+                replaced += 1;
+                if replaced > 5000 {
+                    return Err(PyErr::new::<TokenParseException, _>((
+                        Some(toks[i].clone_ref(py)),
+                        "Too many #define replacements.",
+                    )));
+                }
                 drop(tok);
                 let old_tok = toks.remove(i);
                 let old_tok_ref = old_tok.borrow(py);

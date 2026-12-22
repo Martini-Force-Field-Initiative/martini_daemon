@@ -1,7 +1,7 @@
 use std::fmt::Display;
 
 use pyo3::prelude::*;
-use pyo3_stub_gen::derive::{gen_stub_pyclass,gen_stub_pymethods};
+use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 
 #[gen_stub_pyclass]
 #[pyclass(str, skip_from_py_object)]
@@ -23,7 +23,9 @@ impl Fragment {
     #[new]
     pub fn new(name: String, frag_id: usize, atoms: Vec<isize>) -> Self {
         Self {
-            name, frag_id, atoms
+            name,
+            frag_id,
+            atoms,
         }
     }
 }
