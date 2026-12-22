@@ -269,3 +269,11 @@ def test_appending(tmp_path: Path) -> None:
         "[ dihedrals ]\n1 2 3 4 9",
     )
     assert params(got) == [[0, 100, 1], [0, 200, 2]]
+
+
+def test_reverse(tmp_path: Path) -> None:
+    """If a type matches in reverse, particles need reversing."""
+    got = parse(
+        tmp_path, "[ angletypes ]\nP3 P2 P1 9 0.7 1000\n", "[ angles ]\n 1 2 3 9\n"
+    )
+    assert [(m, p) for _, m, p, _ in got] == [([2, 1, 0], [0.7, 1000.0])]

@@ -40,9 +40,14 @@ class InteractionDirective(Directive, metaclass=ABCMeta):
         members = self.read_members(tokens)
         is_excl = self.is_exclusion(type_name)
 
-        for params in self.read_params(tokens, type_num):
+        for params, is_reversed in self.read_params(tokens, type_num):
+            # reverse order of particles if the bond/angle/dihedral
+            # types was matched backwards. this ensures that e.g.
+            # linear angles which depend on the order of particles
+            # produce the right params.
+            ordered = members[::-1] if is_reversed else members
             self.parent.molecule_type.interactions.append(
-                (type_name, members, params, is_excl)
+                (type_name, ordered, params, is_excl)
             )
 
     # reasonable defaults that still can be overridden for e.g. virtual_sitesn
@@ -54,7 +59,9 @@ class InteractionDirective(Directive, metaclass=ABCMeta):
             for i in range(self.get_number_members())
         ]
 
-    def read_params(self, tokens: TokenList, type_: int) -> list[list[float]]:
+    def read_params(
+        self, tokens: TokenList, type_: int
+    ) -> list[tuple[list[float], bool]]:
         n_members = self.get_number_members()
         min_params, max_params = self.get_number_params(type_)
         # tokens are appended to `tokens` in the argument as it's being resolved
@@ -92,20 +99,20 @@ class InteractionDirective(Directive, metaclass=ABCMeta):
                     best = new_inters
                     best_count = candidate.count("X")
             if best is not None:
-                for ntokens in best:
+                for ntokens, is_reversed in best:
                     if len(ntokens) < min_params or len(ntokens) > max_params:
                         raise TokenParseException(
                             ntokens[0] if len(ntokens) > 0 else tokens[-1],
                             f"Number of params should be between {min_params} and {max_params}, but got {len(ntokens)}.",
                         )
-                    lines.append((len(tokens), len(tokens) + len(ntokens)))
+                    lines.append((len(tokens), len(tokens) + len(ntokens), is_reversed))
                     for ntoken in ntokens:
                         tokens.append(ntoken)
             # FIXME: unify fallback handling
             # FIXME fallback params only triggers if a table is present
             elif (params := self.fallback_params(type_, list(atom_types))) is not None:
                 # currently only used by pair type 1.
-                return [params]
+                return [(params, False)]
             else:
                 raise TokenParseException(
                     tokens[-1],
@@ -115,11 +122,11 @@ class InteractionDirective(Directive, metaclass=ABCMeta):
             # we have parameters
             tokens.assert_no_more_than(n_members + 1 + max_params)
             tokens.assert_at_least(n_members + 1 + min_params)
-            lines.append((n_members + 1, len(tokens)))
+            lines.append((n_members + 1, len(tokens), False))
 
         # parse each range
         all_params = []
-        for params_start, params_end in lines:
+        for params_start, params_end, is_reversed in lines:
             params = []
             for j, filter_ in enumerate(self.get_type_args(type_)):
                 # ignore optional params
@@ -131,7 +138,7 @@ class InteractionDirective(Directive, metaclass=ABCMeta):
                         filter_,
                     )
                 )
-            all_params.append(params)
+            all_params.append((params, is_reversed))
 
         return all_params
 
@@ -159,7 +166,7 @@ class InteractionDirective(Directive, metaclass=ABCMeta):
             )
         return type_num, type_
 
-    def get_types(self) -> dict[tuple, list[list[Token]]] | None:
+    def get_types(self) -> dict[tuple, list[tuple[list[Token], bool]]] | None:
         return None
 
     # for most child classes, number of members leads to a good default impl of read_type, read_members, read_params

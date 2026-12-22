@@ -35,7 +35,7 @@ class PairsDirective(InteractionDirective):
     def get_name(cls) -> str:
         return "pairs"
 
-    def get_types(self) -> dict[tuple, list[list[Token]]]:
+    def get_types(self) -> dict[tuple, list[tuple[list[Token], bool]]]:
         assert isinstance(self.parent, MoleculeTypeDirective)
         return self.parent.system.pair_types
 

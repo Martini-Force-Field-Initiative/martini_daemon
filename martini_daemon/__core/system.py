@@ -100,12 +100,14 @@ class System:
         self.additional_data: dict[str, Any] = options or {}
 
         # hacky [bondtypes], ... impl, storing unparsed token content
-        self.bond_types: dict[tuple[str, str, int], list[list[Token]]] = {}
-        self.angle_types: dict[tuple[str, str, str, int], list[list[Token]]] = {}
-        self.dihedral_types: dict[
-            tuple[str, str, str, str, int], list[list[Token]]
+        self.bond_types: dict[tuple[str, str, int], list[tuple[list[Token], bool]]] = {}
+        self.angle_types: dict[
+            tuple[str, str, str, int], list[tuple[list[Token], bool]]
         ] = {}
-        self.pair_types: dict[tuple[str, str, int], list[list[Token]]] = {}
+        self.dihedral_types: dict[
+            tuple[str, str, str, str, int], list[tuple[list[Token], bool]]
+        ] = {}
+        self.pair_types: dict[tuple[str, str, int], list[tuple[list[Token], bool]]] = {}
 
     def __assert_no_context(self) -> None:
         if self.__context is not None:
@@ -339,14 +341,14 @@ class System:
         replace: bool,
     ) -> None:
         self.__assert_no_context()
-        keys = {(*members, type_), (*members[::-1], type_)}
-        for key in keys:
+        entries = {(*members[::-1], type_): True, (*members, type_): False}
+        for key, is_reversed in entries.items():
             if replace:
-                table[key] = [params]
+                table[key] = [(params, is_reversed)]
             else:
                 if table.get(key) is None:
                     table[key] = []
-                table[key].append(params)
+                table[key].append((params, is_reversed))
 
     def add_bond_type(
         self, a: str, b: str, type_: int, params: list[Token], replace: bool
