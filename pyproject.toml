@@ -64,6 +64,9 @@ ignore = [
   "D212", # we want a formally "empty" line after """ in docstrings
 ]
 
+[tool.ruff.lint.per-file-ignores]
+"martini_daemon/__rust/__init__.pyi" = ["ALL"] # auto generated file
+
 [project.optional-dependencies]
 
 test = [

@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import BondedForce, register_available_force
@@ -31,7 +33,7 @@ class RBTorsion(BondedForce):
     def _set_force_obj(self) -> mm.Force:
         return mm.RBTorsionForce()
 
-    filters = {"dihedral"}
+    filters: ClassVar[set[str]] = {"dihedral"}
 
 
 @register_dihedral_type(type_=5, args=["float" for _ in range(4)])
@@ -68,4 +70,4 @@ class FourierDihedral(BondedForce):
     def _set_force_obj(self) -> mm.Force:
         return mm.RBTorsionForce()
 
-    filters = {"dihedral"}
+    filters: ClassVar[set[str]] = {"dihedral"}

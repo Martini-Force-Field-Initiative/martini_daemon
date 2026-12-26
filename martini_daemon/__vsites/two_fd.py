@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import VirtualSite, register_available_force
@@ -26,4 +28,4 @@ class VSite2fd(VirtualSite):
             [params[0], 0.0, 0.0],  # coordinatesI
         )
 
-    filters = {"virtual_site", "vsite"}
+    filters: ClassVar[set[str]] = {"virtual_site", "vsite"}

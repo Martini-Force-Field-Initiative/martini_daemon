@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import ClassVar
 
 from ..__core import Force
 from ..__rust import Token
@@ -13,7 +14,7 @@ class DihedralsDirective(InteractionDirective):
     def get_number_members(cls) -> int:
         return 4
 
-    __type_data: dict[int, tuple[str, list[str]]] = {}
+    __type_data: ClassVar[dict[int, tuple[str, list[str]]]] = {}
 
     @classmethod
     def register_type(

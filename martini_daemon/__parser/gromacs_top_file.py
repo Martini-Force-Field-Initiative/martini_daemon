@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 from ..__core import System
 from ..__rust import TokenList, TokenParseException
 from .directive import Directive
@@ -10,7 +12,7 @@ class InvalidTopologyError(Exception):
 
 class GromacsTopFile(Directive):
     # static fields
-    __top_directives: list[type[Directive]] = []
+    __top_directives: ClassVar[list[type[Directive]]] = []
 
     @classmethod
     def add_top_directive(cls, directive_: type[Directive]) -> None:

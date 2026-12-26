@@ -1,5 +1,6 @@
 import difflib
 from math import cos, pi
+from typing import ClassVar
 
 from ..__parser import (
     Directive,
@@ -67,7 +68,7 @@ class ReactionDirective(MoleculeTypeDirective):
     def is_valid_parent(cls, parent: Directive) -> bool:
         return isinstance(parent, GromacsTopFile)
 
-    aliases = {"rx"}
+    aliases: ClassVar[set[str]] = {"rx"}
 
     @classmethod
     def get_name(cls) -> str:
@@ -164,7 +165,7 @@ class ReactantsDirective(Directive):
     def is_valid_parent(cls, parent: Directive) -> bool:
         return isinstance(parent, ReactionDirective)
 
-    aliases = {"reactant"}
+    aliases: ClassVar[set[str]] = {"reactant"}
 
     @classmethod
     def get_name(cls) -> str:

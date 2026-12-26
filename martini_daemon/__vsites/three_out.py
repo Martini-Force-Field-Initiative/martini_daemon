@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import VirtualSite, register_available_force
@@ -21,4 +23,4 @@ class VSite3out(VirtualSite):
         a, b, c = params
         return mm.OutOfPlaneSite(i, j, k, a, b, c)
 
-    filters = {"virtual_site", "vsite"}
+    filters: ClassVar[set[str]] = {"virtual_site", "vsite"}

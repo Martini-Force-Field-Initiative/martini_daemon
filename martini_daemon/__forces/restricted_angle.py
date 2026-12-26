@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import BondedForce, register_available_force
@@ -35,4 +37,4 @@ class RestrictedAngle(BondedForce):
 
         return force
 
-    filters = {"angle"}
+    filters: ClassVar[set[str]] = {"angle"}

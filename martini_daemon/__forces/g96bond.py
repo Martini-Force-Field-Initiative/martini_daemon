@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import BondedForce, register_available_force
@@ -34,4 +36,4 @@ class G96Bond(BondedForce):
     def get_name(cls) -> str:
         return "g96_bond"
 
-    filters = {"bond"}
+    filters: ClassVar[set[str]] = {"bond"}

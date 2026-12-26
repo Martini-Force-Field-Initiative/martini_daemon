@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import ClassVar
 
 from ..__core import Force
 from ..__rust import Token
@@ -13,8 +14,8 @@ class BondsDirective(InteractionDirective):
     def get_number_members(cls) -> int:
         return 2
 
-    __type_data: dict[int, tuple[str, list[str]]] = {}
-    __is_exclusion: dict[str, bool] = {}
+    __type_data: ClassVar[dict[int, tuple[str, list[str]]]] = {}
+    __is_exclusion: ClassVar[dict[str, bool]] = {}
 
     @classmethod
     def register_type(

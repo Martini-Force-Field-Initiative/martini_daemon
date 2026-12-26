@@ -224,7 +224,7 @@ class ExclusionHelper(BondedForce):
     def flag_atom_change(self, atom_id: int, change_charge: bool = False) -> None:
         if change_charge:
             for _, (members, params) in self.iterate_bonds():
-                # ignore my own warning and mutate self.__entries through iterate_bonds
+                # ignore my own warning and mutate self._entries through iterate_bonds
                 # FIXME: hack
                 if atom_id in members:
                     i, j = members

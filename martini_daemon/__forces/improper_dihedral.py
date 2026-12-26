@@ -1,4 +1,5 @@
 import math
+from typing import ClassVar
 
 import openmm as mm
 
@@ -39,4 +40,4 @@ class ImproperDihedral(BondedForce):
 
         return force
 
-    _filters = {"dihedral"}
+    filters: ClassVar[set[str]] = {"dihedral"}

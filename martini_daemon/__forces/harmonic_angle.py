@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import BondedForce, register_available_force
@@ -31,4 +33,4 @@ class HarmonicAngle(BondedForce):
     def _set_force_obj(self) -> mm.Force:
         return mm.HarmonicAngleForce()
 
-    filters = {"angle"}
+    filters: ClassVar[set[str]] = {"angle"}

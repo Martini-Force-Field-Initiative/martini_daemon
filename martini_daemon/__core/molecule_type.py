@@ -85,7 +85,7 @@ class MoleculeType:
                 self.exclusions.add((j, i))
         for i, j in self.exclusions:
             if i > j:
-                if i < 0 or j < 0:
+                if atom_indices[i] < 0 or atom_indices[j] < 0:
                     # during reactions, missing optional atoms can do this
                     continue
                 system.add_interaction(

@@ -129,13 +129,18 @@ class Parser:
                     raise ParseException(f"Mandatory directive [{key}] not found.")
             return True
         except TokenParseException as pe:
-            self.__error_message_location(
-                pe.message,
-                pe.token.path,
-                pe.token.line_num,
-                pe.token.start,
-                pe.token.end,
-            )
+            if pe.token is None:
+                self.__error_message_location(
+                    pe.message, self.__path, self.__line_num, None, None
+                )
+            else:
+                self.__error_message_location(
+                    pe.message,
+                    pe.token.path,
+                    pe.token.line_num,
+                    pe.token.start,
+                    pe.token.end,
+                )
         except ParseException as pe:
             self.__error_message_location(
                 pe.message, self.__path, self.__line_num, None
@@ -147,7 +152,7 @@ class Parser:
                 de.start_line,
                 de.end_line,
             )
-        except Exception:
+        except Exception:  # noqa: BLE001
             # yes it's broad, but we want to print where it happened
             traceback.print_exc()
             self.__error_message_location(

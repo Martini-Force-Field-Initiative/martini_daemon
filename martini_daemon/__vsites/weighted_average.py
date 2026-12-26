@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import VirtualSite, register_available_force
@@ -39,4 +41,4 @@ class VSiteWeightedAverage(VirtualSite):
             [0.0, 0.0, 0.0],  # coordinates
         )
 
-    filters = {"virtual_site", "vsite"}
+    filters: ClassVar[set[str]] = {"virtual_site", "vsite"}

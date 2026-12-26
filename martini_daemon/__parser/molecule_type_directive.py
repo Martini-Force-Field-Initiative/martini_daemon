@@ -24,6 +24,8 @@ class MoleculeTypeDirective(Directive):
     def finish(self) -> None:
         if self.molecule_type.name is None or self.molecule_type.nrexcl is None:
             raise ParseException("Molecule name and nr. excl. expected.")
+        if self.molecule_type.name in self.system.molecule_types:
+            raise ParseException(f"{self.molecule_type.name} is defined twice.")
         self.molecule_type.process_nrexcl()
         self.system.molecule_types[self.molecule_type.name] = self.molecule_type
 

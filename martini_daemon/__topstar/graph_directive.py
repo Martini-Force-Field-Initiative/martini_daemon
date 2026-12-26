@@ -1,4 +1,5 @@
 import difflib
+from typing import ClassVar
 
 from ..__core import System
 from ..__parser import (
@@ -133,4 +134,4 @@ class GraphDirective(Directive):
     def get_name(cls) -> str:
         return "graph"
 
-    aliases = {"frag", "fragment"}
+    aliases: ClassVar[set[str]] = {"frag", "fragment"}

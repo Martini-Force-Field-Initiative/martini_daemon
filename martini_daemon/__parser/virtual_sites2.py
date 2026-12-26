@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import ClassVar
 
 from ..__core import Force
 from .gromacs_top_file import register_directive
@@ -11,7 +12,7 @@ class VirtualSites2(InteractionDirective):
     def get_number_members(cls) -> int:
         return 3
 
-    __type_data: dict[int, tuple[str, list[str]]] = {}
+    __type_data: ClassVar[dict[int, tuple[str, list[str]]]] = {}
 
     @classmethod
     def register_type(cls, type_: int, name: str, args: list[str]) -> None:

@@ -1,4 +1,4 @@
-from typing import NoReturn
+from typing import ClassVar, NoReturn
 
 import openmm as mm
 
@@ -43,7 +43,7 @@ class Constraint(BondedForce):
     def get_name(cls) -> str:
         return "constraint"
 
-    filters = {"bond"}
+    filters: ClassVar[set[str]] = {"bond"}
 
     def _set_force_obj(self) -> mm.Force:
         assert False

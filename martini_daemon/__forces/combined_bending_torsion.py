@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import BondedForce, register_available_force
@@ -45,4 +47,4 @@ class CombinedBendingTorsion(BondedForce):
 
         return force
 
-    filters = {"dihedral"}
+    filters: ClassVar[set[str]] = {"dihedral"}

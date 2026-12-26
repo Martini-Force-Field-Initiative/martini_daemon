@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from abc import ABCMeta, abstractmethod
 from collections.abc import Iterable
+from typing import ClassVar
 
 import openmm as mm
 
@@ -99,7 +100,7 @@ class BondedForce(Force, metaclass=ABCMeta):
         return filter_ == self.get_name() or filter_ in self.filters
 
     # List of categories in which this bonded force should be included, including broad categories e.g. "bond"
-    filters: set[str] = set()
+    filters: ClassVar[set[str]] = set()
 
     @classmethod
     @abstractmethod

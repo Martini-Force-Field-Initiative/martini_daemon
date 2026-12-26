@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import BondedForce, register_available_force
@@ -39,4 +41,4 @@ class CrossBondAngle(BondedForce):
         force.addPerBondParameter("k")
         return force
 
-    filters = {"angle"}
+    filters: ClassVar[set[str]] = {"angle"}

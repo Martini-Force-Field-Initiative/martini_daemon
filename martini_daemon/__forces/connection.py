@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import BondedForce, register_available_force
@@ -36,4 +38,4 @@ class Connection(BondedForce):
     def _destroy(self) -> None:
         pass
 
-    filters = {"bond"}
+    filters: ClassVar[set[str]] = {"bond"}

@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import VirtualSite, register_available_force
@@ -28,4 +30,4 @@ class VSiteCenterOfMass(VirtualSite):
             [0.0, 0.0, 0.0],  # coordinates
         )
 
-    filters = {"virtual_site", "vsite", "com"}
+    filters: ClassVar[set[str]] = {"virtual_site", "vsite", "com"}

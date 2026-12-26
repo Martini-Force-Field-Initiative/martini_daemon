@@ -1,4 +1,5 @@
 from math import cos, sin
+from typing import ClassVar
 
 import openmm as mm
 
@@ -28,4 +29,4 @@ class VSite3fad(VirtualSite):
             [d * cos(theta), d * sin(theta), 0.0],  # coordinates
         )
 
-    filters = {"virtual_site", "vsite"}
+    filters: ClassVar[set[str]] = {"virtual_site", "vsite"}

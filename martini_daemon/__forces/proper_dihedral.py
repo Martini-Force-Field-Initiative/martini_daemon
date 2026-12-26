@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import BondedForce, register_available_force
@@ -34,4 +36,4 @@ class ProperDihedral(BondedForce):
     def _set_force_obj(self) -> mm.Force:
         return mm.PeriodicTorsionForce()
 
-    filters = {"dihedral"}
+    filters: ClassVar[set[str]] = {"dihedral"}

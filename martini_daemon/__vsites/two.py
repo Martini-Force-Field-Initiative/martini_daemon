@@ -1,3 +1,5 @@
+from typing import ClassVar
+
 import openmm as mm
 
 from ..__core import VirtualSite, register_available_force
@@ -19,4 +21,4 @@ class VSiteTwo(VirtualSite):
     ) -> mm.VirtualSite:
         return mm.TwoParticleAverageSite(other[0], other[1], params[0], params[1])
 
-    _filters = {"virtual_site", "vsite"}
+    filters: ClassVar[set[str]] = {"virtual_site", "vsite"}

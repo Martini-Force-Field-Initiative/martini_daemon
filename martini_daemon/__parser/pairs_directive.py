@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import ClassVar
 
 from ..__core import Force, sigma_epsilon_to_c6_c12
 from ..__rust import Token
@@ -13,7 +14,7 @@ class PairsDirective(InteractionDirective):
     def get_number_members(cls) -> int:
         return 2
 
-    __type_data: dict[int, tuple[str, list[str]]] = {}
+    __type_data: ClassVar[dict[int, tuple[str, list[str]]]] = {}
 
     @classmethod
     def register_type(cls, type_: int, name: str, args: list[str]) -> None:
@@ -51,6 +52,7 @@ class PairsDirective(InteractionDirective):
         if not self.parent.system.additional_data.get("gen_pairs"):
             return None
         fudgeLJ = self.parent.system.additional_data.get("fudgeLJ")
+        assert type(fudgeLJ) is float
         assert len(types) == 2
         # nonbond params, or applies combination rule if needed
         sigma, epsilon = self.parent.system.get_sigma_epsilon(*types)

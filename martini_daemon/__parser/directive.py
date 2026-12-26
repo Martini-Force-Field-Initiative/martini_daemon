@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import ClassVar
 
 from ..__rust import TokenList
 
@@ -89,4 +90,4 @@ class Directive(ABC):
         """Return the name for the directive used in []."""
         raise NotImplementedError
 
-    aliases = set()
+    aliases: ClassVar[set[str]] = set()
