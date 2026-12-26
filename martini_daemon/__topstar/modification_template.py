@@ -48,9 +48,6 @@ class ModificationTemplate(MoleculeType):
                 {atom_indices[x] for x in update_group if atom_indices[x] >= 0}
             )
 
-        # [bonds], [angles]...
-        super().instantiate(system, atom_indices)
-
         # changing atoms
         for i, name in self.renames:
             if atom_indices[i] >= 0:
@@ -64,6 +61,9 @@ class ModificationTemplate(MoleculeType):
         for i, mass in self.remasses:
             if atom_indices[i] >= 0:
                 system.remass(atom_indices[i], mass)
+
+        # [bonds], [angles]...
+        super().instantiate(system, atom_indices)
 
     def toggle_softcore(
         self, system: System, atom_indices: list[int], on: bool
