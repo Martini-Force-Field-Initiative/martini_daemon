@@ -266,7 +266,7 @@ class TrajectoryReader:
             case "trr_mdtraj":
                 assert self.__reader_trr is not None
                 try:
-                    xyz, time, step, box, lambd, vel, force = self.__reader_trr._read(
+                    xyz, time, step, box, _lambd, vel, _force = self.__reader_trr._read(
                         1, None, True
                     )
                     assert vel is not None

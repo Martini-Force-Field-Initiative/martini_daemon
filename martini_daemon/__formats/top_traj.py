@@ -11,7 +11,7 @@ from typing import Any, Self
 from ..__rust import BondGraph
 
 
-class TopTrajWriter:
+class TopTrajWriterPy:
     def __init__(
         self,
         path: str,
@@ -287,7 +287,7 @@ class TopTrajWriter:
 
 
 @dataclass
-class TopTrajFrame:
+class TopTrajFramePy:
     frame_index: int
     sim_step: int
     sim_time: float
@@ -299,7 +299,7 @@ class TopTrajFrame:
     bonds: list[tuple[int, int]]
 
 
-class TopTrajReader:
+class TopTrajReaderPy:
     def __init__(self, path: str) -> None:
         """
         Create a ``.toptraj`` file reader.
@@ -422,7 +422,7 @@ class TopTrajReader:
             i += n_bytes
         return i, res
 
-    def read_frame(self) -> TopTrajFrame | None:
+    def read_frame(self) -> TopTrajFramePy | None:
         """
         Read a frame from the ``toptraj`` file.
 
@@ -449,7 +449,7 @@ class TopTrajReader:
         assert i == len(content)
         del content
 
-        return TopTrajFrame(
+        return TopTrajFramePy(
             frame,
             sim_step,
             sim_time,

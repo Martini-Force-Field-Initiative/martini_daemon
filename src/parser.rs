@@ -24,9 +24,9 @@ The following Python-accessible classes are defined:
 */
 
 use logos::Logos;
-use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::PyIndexError;
 use pyo3::types::{PyAny, PyNone};
+use pyo3::IntoPyObjectExt;
 use pyo3::{
     exceptions::{PyException, PyValueError},
     prelude::*,
@@ -196,7 +196,7 @@ impl Token {
 
 #[gen_stub_pyclass]
 #[derive(Debug)]
-#[pyclass(skip_from_py_object)]
+#[pyclass]
 pub struct TokenList {
     pub line: String,
     #[pyo3(get)]
@@ -360,7 +360,7 @@ impl Lexer {
         }
     }
 
-    pub fn tokenize_file(self_: Bound<'_, Lexer>, path: &str) -> PyResult<Vec<Py<TokenList>>> {
+    pub fn tokenize_file(self_: Bound<'_, Self>, path: &str) -> PyResult<Vec<Py<TokenList>>> {
         // 1. reads files, split it into lines, merges lines with backslash
         let py = self_.py();
 

@@ -4,7 +4,7 @@ use pyo3::prelude::*;
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 
 #[gen_stub_pyclass]
-#[pyclass(str, skip_from_py_object)]
+#[pyclass(str)]
 #[derive(Clone)]
 pub struct Fragment {
     // must be same as graph name

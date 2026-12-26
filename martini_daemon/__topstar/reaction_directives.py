@@ -53,7 +53,7 @@ class ReactionDirective(MoleculeTypeDirective):
         try:
             # called during parsing
             self.d_template.complete()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             raise ParseException(str(e))
 
     @classmethod
