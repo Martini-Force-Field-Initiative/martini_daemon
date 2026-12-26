@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import typing
 from os.path import splitext
 from types import TracebackType
 from typing import Self
@@ -7,7 +8,7 @@ from typing import Self
 import numpy as np
 import numpy.typing as npt
 
-from ..__rust import PeriodicBox
+from ..__rust import PeriodicBox, XTCFrame, XTCReader, XTCWriter
 
 
 def _to_int32(n: int) -> int:
@@ -29,12 +30,12 @@ def _from_int32(n: int, last: int) -> int:
 
 
 class TrajectoryWriter:
-    backends = [
+    backends: typing.ClassVar[list[str]] = [
         "xtc_molly",
         "trr_mdtraj",
     ]
 
-    default_backends = {
+    default_backends: typing.ClassVar[dict[str, str]] = {
         ".xtc": "xtc_molly",
         ".trr": "trr_mdtraj",
     }
@@ -82,10 +83,8 @@ class TrajectoryWriter:
             )
         match self.backend:
             case "xtc_molly":
-                import molly
-
                 if append and keep_n_frames is not None:
-                    reader = molly.XTCReader(path)
+                    reader = XTCReader(path)
                     last_tell = 0
                     for i in range(keep_n_frames):
                         last_tell = reader.skip_frame()
@@ -95,7 +94,7 @@ class TrajectoryWriter:
                     with open(path, "rb+") as f:
                         f.truncate(last_tell)
 
-                self.__writer_molly = molly.XTCWriter(path, append=append)
+                self.__writer_molly = XTCWriter(path, append=append)
             case "trr_mdtraj":
                 import mdtraj.formats
 
@@ -139,11 +138,9 @@ class TrajectoryWriter:
 
         match self.backend:
             case "xtc_molly":
-                import molly
-
-                frame = molly.Frame()
+                frame = XTCFrame()
                 frame.box = [box.a, box.b, box.c]
-                frame.positions = pos.flatten()
+                frame.positions = pos.astype(np.float32)
                 frame.step = sim_step % (np.iinfo(np.uint32).max + 1)
                 frame.time = time_ps
                 if self.precision is not None:
@@ -182,12 +179,12 @@ class TrajectoryWriter:
 
 
 class TrajectoryReader:
-    backends = [
+    backends: typing.ClassVar[list[str]] = [
         "xtc_molly",
         "trr_mdtraj",
     ]
 
-    default_backends = {
+    default_backends: typing.ClassVar[dict[str, str]] = {
         ".xtc": "xtc_molly",
         ".trr": "trr_mdtraj",
     }
@@ -216,9 +213,7 @@ class TrajectoryReader:
         self.backend = backend
         match self.backend:
             case "xtc_molly":
-                import molly
-
-                self.__reader_molly = molly.XTCReader(path)
+                self.__reader_molly = XTCReader(path)
                 self.__last_step = 0
             case "trr_mdtraj":
                 import mdtraj.formats

@@ -4,6 +4,8 @@
 import builtins
 import numpy
 import numpy.typing
+import os
+import pathlib
 import typing
 
 __all__ = [
@@ -20,6 +22,10 @@ __all__ = [
     "TopTrajFrame",
     "TopTrajReader",
     "TopTrajWriter",
+    "XTCFrame",
+    "XTCFrames",
+    "XTCReader",
+    "XTCWriter",
     "build_version",
     "detection",
 ]
@@ -782,6 +788,202 @@ class TopTrajWriter:
         Note: will automatically flush after finishing the frame.
         """
     def debug_print(self) -> None: ...
+
+@typing.final
+class XTCFrame:
+    r"""
+    A single trajectory frame.
+
+    All distances are given in nanometers.
+    """
+    @property
+    def step(self) -> builtins.int: ...
+    @step.setter
+    def step(self, value: builtins.int) -> None: ...
+    @property
+    def time(self) -> builtins.float: ...
+    @time.setter
+    def time(self, value: builtins.float) -> None: ...
+    @property
+    def box(self) -> builtins.list[builtins.list[builtins.float]]:
+        r"""
+        The box vectors of this frame as an array of columns of a 3×3 matrix.
+        """
+    @box.setter
+    def box(self, value: typing.Sequence[typing.Sequence[builtins.float]]) -> None: ...
+    @property
+    def precision(self) -> builtins.float: ...
+    @precision.setter
+    def precision(self, value: builtins.float) -> None: ...
+    @property
+    def positions(self) -> numpy.typing.NDArray[numpy.float32]:
+        r"""
+        Get the positions as an `np.ndarray`.
+
+        Distances in nanometers.
+        """
+    @positions.setter
+    def positions(self, value: numpy.typing.NDArray[numpy.float32]) -> None:
+        r"""
+        Set the positions from an `np.ndarray` of shape `(natoms, 3)` with `dtype=np.float32`.
+        """
+    def __new__(cls) -> XTCFrame:
+        r"""
+        Create a new empty frame.
+        """
+
+@typing.final
+class XTCFrames:
+    def __iter__(self) -> XTCFrames: ...
+    def __next__(self) -> typing.Optional[XTCFrame]: ...
+
+@typing.final
+class XTCReader:
+    r"""
+    A fast XTC trajectory reader.
+    """
+    @property
+    def buffered(self) -> builtins.bool: ...
+    @buffered.setter
+    def buffered(self, value: builtins.bool) -> None: ...
+    @property
+    def frame(self) -> typing.Optional[XTCFrame]: ...
+    def __new__(
+        cls,
+        path: builtins.str | os.PathLike | pathlib.Path,
+        buffered: builtins.bool = True,
+    ) -> XTCReader:
+        r"""
+        Open a file as an `XTCReader`.
+        """
+    def __enter__(self) -> XTCReader: ...
+    def __exit__(
+        self,
+        _exc_type: typing.Optional[type],
+        _exc_val: typing.Optional[typing.Any],
+        _exc_tb: typing.Optional[typing.Any],
+    ) -> builtins.bool: ...
+    def determine_offsets(
+        self, until: typing.Optional[builtins.int] = None
+    ) -> builtins.list[builtins.int]:
+        r"""
+        Returns the offsets of this `XTCReader` from its current position.
+
+        The last value points to the start of the last frame.
+
+        If this function is called when the internal reader is not at its starting position, the
+        frame offsets *from* its position are determined. If you wish to determine the offsets from
+        the initial reader position, call `XTCReader.home` before calling this function.
+        """
+    def determine_frame_sizes(
+        self, until: typing.Optional[builtins.int] = None
+    ) -> builtins.list[builtins.int]:
+        r"""
+        Returns the frame sizes in bytes of this `XTCReader`.
+        """
+    def frames(self) -> XTCFrames:
+        r"""
+        Return an iterator over the remaining frames.
+        """
+    def home(self) -> None:
+        r"""
+        Reset the reading head to the start of the file.
+        """
+    def read_frame(self) -> None:
+        r"""
+        Read a single frame into the `frame` field of the `XTCReader`.
+
+        If all frames were already read, will set the `frame` field to None.
+        """
+    def pop_frame(self) -> typing.Optional[XTCFrame]:
+        r"""
+        Read a single frame and return it.
+
+        Calls `read_frame` internally and returns the frame immediately.
+
+        If all frames were already read, returns None.
+        """
+    def skip_frame(self) -> typing.Optional[builtins.int]:
+        r"""
+        Skip a single frame and return the file position after.
+
+        Returns None if no frame could be skipped.
+        """
+    def tell(self) -> builtins.int:
+        r"""
+        Get the current file position.
+        """
+    def read_frames(
+        self,
+        frame_selection: slice | list[int] | None = None,
+        atom_selection: int | list[bool] | list[int] | None = None,
+    ) -> builtins.list[XTCFrame]:
+        r"""
+        Read frames according to the selections and return the frames as a list.
+
+        # Note
+
+        This function can perform the reads in a buffered manner, depending on the value of the
+        `buffered` attribute.
+        """
+    def read_into_array(
+        self,
+        coordinate_array: numpy.typing.NDArray[numpy.float32],
+        boxvec_array: numpy.typing.NDArray[numpy.float32],
+        time_array: typing.Optional[numpy.typing.NDArray[numpy.float32]] = None,
+        frame_selection: slice | list[int] | None = None,
+        atom_selection: int | list[bool] | list[int] | None = None,
+    ) -> builtins.bool:
+        r"""
+        Read all frames into the provided `np.ndarray`.
+
+        The `coordinate_array` must have a shape of `(nframes, natoms, 3)` and have `dtype=np.float32`.
+
+        The `boxvec_array` must have a shape of `(nframes, 3, 3)` and have `dtype=np.float32`.
+
+        Returns `True` if the reading operation was successful.
+
+        # Note
+
+        This function can perform the reads in a buffered manner, depending on the value of the
+        `buffered` attribute.
+        """
+    def close(self) -> None: ...
+
+@typing.final
+class XTCWriter:
+    r"""
+    A fast XTC trajectory writer.
+    """
+    def __new__(
+        cls,
+        path: builtins.str | os.PathLike | pathlib.Path,
+        /,
+        append: builtins.bool = False,
+    ) -> XTCWriter:
+        r"""
+        Open an XTC file at the given path for writing.
+
+        If append is False (default), it will try to create a new file.
+
+        If append is True, it will append to the existing file. In this case,
+        an exception will be raised if the file does not exist yet.
+        """
+    def __enter__(self) -> XTCWriter: ...
+    def __exit__(
+        self,
+        _exc_type: typing.Optional[type],
+        _exc_val: typing.Optional[typing.Any],
+        _exc_tb: typing.Optional[typing.Any],
+    ) -> builtins.bool: ...
+    def write_frame(self, frame: XTCFrame) -> None:
+        r"""
+        Write a frame to the XTC file.
+        """
+    def close(self) -> None:
+        r"""
+        Close the writer and flush all buffered data.
+        """
 
 def build_version() -> builtins.str:
     r"""

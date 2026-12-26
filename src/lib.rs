@@ -12,6 +12,7 @@ mod fragment;
 mod parser;
 mod periodic_box;
 mod toptraj;
+mod xtc;
 
 #[gen_stub_pyfunction]
 #[pyfunction]
@@ -37,11 +38,11 @@ fn rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<parser::Lexer>()?;
     m.add_class::<parser::Token>()?;
     m.add_class::<parser::TokenParseException>()?;
-    // m.add(
-    //     "TokenParseException",
-    //     m.py().get_type::<parser::TokenParseException>(),
-    // )?;
     m.add_class::<parser::TokenList>()?;
+    m.add_class::<xtc::XTCFrames>()?;
+    m.add_class::<xtc::XTCReader>()?;
+    m.add_class::<xtc::XTCWriter>()?;
+    m.add_class::<xtc::XTCFrame>()?;
     m.add_function(wrap_pyfunction!(detection::detection, m)?)?;
     m.add_function(wrap_pyfunction!(build_version, m)?)?;
     Ok(())
