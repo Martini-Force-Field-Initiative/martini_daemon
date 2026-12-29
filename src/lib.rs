@@ -43,9 +43,9 @@ fn rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(detection::detection, m)?)?;
     m.add_function(wrap_pyfunction!(build_version, m)?)?;
     let sub = PyModule::new(m.py(), "toptraj")?;
-    sub.add_class::<toptraj::Frame>()?;
-    sub.add_class::<toptraj::Reader>()?;
-    sub.add_class::<toptraj::Writer>()?;
+    // sub.add_class::<toptraj::Frame>()?;
+    // sub.add_class::<toptraj::Reader>()?;
+    // sub.add_class::<toptraj::Writer>()?;
     m.add_submodule(&sub)?;
     m.py()
         .import("sys")?
