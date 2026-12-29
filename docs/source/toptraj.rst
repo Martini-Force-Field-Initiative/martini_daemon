@@ -106,96 +106,180 @@ same pair of atoms (beads).
 .. include:: ../../vmd_plugin/README.md
     :parser: myst_parser.sphinx_
 
-File format specification
--------------------------
+File format specification (2.0)
+-------------------------------
 
 Note the following first:
 
-* Strings are encoded as a uint8 representing the string length, followed by
-  raw bytes (UTF-8 encoded). Writers should truncate longer strings to be at most 255 bytes.
-* Integers are always little endian in this format, and their signedness and size is always specified.
-* Floats are 32 bit IEEE 754 floats.
-* Doubles are 64 bit IEEE 754 floats.
+* Varints are unsigned LEB128 integers by default. They must always use the shortest possible encoding. Varints cannot encode values larger than 64 bit unsigned integers.
+* Signed varints are ZigZag encoded (0, -1, 1, -2 -> 0, 1, 2, 3), then LEB128. Values outside the range of 64 bit signed integers must not be encoded.
+* Integers with a specified sign/size will be written as "uint8" (unsigned, 8 bit) or "int64" (signed, 64 bit),
+  and are always little endian.
+* Strings are encoded as a varint representing the string length, followed by UTF-8 raw bytes,
+  in a per-chunk string table.
+* Floats are 32 bit IEEE 754 floats, little endian.
+* Doubles are 64 bit IEEE 754 floats, little endian.
+* 'sorted' means ascending.
 
 The binary layout of the file can be divided into three sections:
 
-* Magic number
-* Per-Simulation data
-* Per-Frame data
+* Header
+* Per-simulation data
+* Per-frame data
 
-The magic number must be the following eight bytes:
+The file header contains a magic number (6 bytes) and a version indicator (2 bytes).
 
 * The byte c0
 * The ASCII string "TOPTR"
-* The major version of the format, uint8 (currently 1)
-* The minor version of the format, uint8 (currently 0)
+* The major version of the format, uint8 (currently 2)
+* The minor version of the format, uint8
 
-Per-Simulation data and Per-Frame data is organized into chunks: one chunk
-for per-simulation data, then one chunk for each frame within the file.
-Each chunk is laid out in the file as follows:
+Per-simulation data and per-frame data are stored in chunks.
+There is one chunk for all per-simulation data, followed by one chunk for each frame.
 
-* Size of the compressed chunk on disk, compressed, in bytes, uint64
-* Size of chunk data, decompressed, in bytes, uint64
-* Compressed chunk using zlib, including a zlib header at the start for compression details
-* CRC32 of (decompressed) chunk data, uint32
+Readers for major version 2 should refuse any file that has a different major version.
+Minor version updates should not break the 2.0 reader. The only exception is new compression methods.
+Writers of newer minor versions should allow the user to choose the compression methods available in 2.0.
 
-The remainder of this section describes the layout of the data within the chunks.
+Each chunk is laid out on the disk as a chunk header, followed by a compressed body.
 
-The per-simulation data chunk contains the following layout:
+The header contains the following, in this order:
 
-* Simulation name (string)
+1. Size of the chunk header on disk, excluding the CRC32 and its own size, uint8.
+2. Size of the compressed chunk on disk, in bytes, varint. Note that this is only the body's size, without the chunk header or the final CRC32.
+3. Size of the data contained within the chunk, decompressed, in bytes, varint.
+4. One byte indicating the compression used (0x00: no compression, 0x01: zlib, 0x02: zstd, a single frame without a dictionary).
+5. Chunk index, varint. Used for indexing keyframes. Must start at 0 (for the per-simulation entry) and be incremented by 1 for each chunk.
+6. Simulation step, varint. Used for truncation. Must be 0 for the per-simulation entry.
+7. Chunk type (uint8): 0x00 per-simulation data, 0x01 frame.
 
-* Number of initial molecule types (Number of entries in the ``[molecules]`` directive), uint32
+Newer minor versions may add additional entries or chunk types, always after the end of previous ones.
+Older readers should ignore these.
 
-* For each initial molecule type:
+All chunks should be stored in the order of the simulation.
+Truncation is given a specific simulation step, and deletes everything from the first chunk that is newer than this step.
 
-    * Name (string)
-    
-    * Number of molecules (uint32)
-    
-    * Number of atoms (beads) per molecule (uint32)
-    
+The header ends with the following, for all types of chunks:
 
-* Number of atoms (uint32)
+* CRC32 of the chunk header, as in zlib, uint32. Covers all bytes in the chunk header
+  (except the CRC32 value itself).
 
-* For each atom:
+Readers should verify integrity first:
 
-    * Resname (string)
+1. Verify the chunk header based on its length and CRC32.
+2. Verify the compressed data's CRC32.
 
-* For each atom:
+Readers must not return any data before its CRC32 is verified.
+Readers must stop with an error at a CRC32 mismatch, a chunk that is cut off, or a chunk index that is not the previous + 1.
+Chunks before the error should remain readable to the user.
 
-    * Resid (uint32)
+All readers and writers must support compression types 0x00 and 0x01, all others are optional.
+Readers must error on unknown or unsupported compression types, in chunk types they recognize.
+Writers should expose a setting for the compression type.
 
-The per-frame data contains the following layout:
+If a writer is opened in truncate + append mode, errors occurring after the truncation point
+can be freely deleted.
 
-* Frame number (uint32), must be one more than previous frame, must be 0 for first frame
+The chunk bodies contain the following:
 
-* Number of atoms (uint32), must be same as in per-simulation data
+First, a string table - a list of strings used within this chunk.
 
-* Simulation step (uint64)
+* Number of strings, varint.
+* Each string, as a varint length and the raw UTF-8 bytes.
 
-* Simulation time (double)
+The indices of this string table start at 0. Every string appears once,
+in the order of first use.
 
-* For each atom:
+Afterwards, a table of keys and values follows.
 
-    * Atom (bead) name (string)
+First, the number of entries (keys), as a varint.
 
-* For each atom:
+Then, each entry:
 
-    * Atom (bead) type (string)
+1. Key (varint index to a string)
+2. Type (uint8)
+3. Layout (uint8)
+4. Length of the data, in bytes (varint)
+5. Outer dimension shape = number of rows (after applying delta) (varint).
+6. Inner dimension shape = number of columns (must be unchanged after delta) (varint). If 1, it's a 1-dimensional list. If 0, each row starts with a varint (not part of difference encoding), which specifies how many entries that row has. Each row must contain at least one value.
+7. Data
 
-* For each atom:
+The following types are used:
 
-    * (Partial) charge (float)
+* 0x00 - opaque container. Must have 1 row, 1 column in the shape.
+* 0x01 - (array of) strings (each as a varint, indexing the per-chunk string table)
+* 0x02 - (array of) integers, difference encoded as signed (ZigZag-encoded) varints. The first column is relative to the first column of the previous row, or to zero in the first row. All other columns are relative to the previous value in the same row.
+* 0x03 - (array of) sorted integers. Same as 0x02, but the rows are sorted, without duplicate rows. Rows are sorted by the first column in which they differ. If two rows are identical, except for extra entries at the end of one, the longer row comes later.
+* 0x13 - (array of) floats (32 bit).
+* 0x14 - (array of) doubles (64 bit).
+* 0x21 - (array of) int8.
+* 0x22 - (array of) int16.
+* 0x23 - (array of) int32.
+* 0x24 - (array of) int64.
+* 0x31 - (array of) uint8.
+* 0x32 - (array of) uint16.
+* 0x33 - (array of) uint32.
+* 0x34 - (array of) uint64.
 
-* For each atom:
 
-    * Mass (float)
+The following layouts are used:
 
-* Number of bonds (uint64)
+* 0x00 - complete data.
+* 0x01 - changed rows + deleted rows + appended rows (used for values where order matters). Cannot be used for type 0x00 or 0x03.
+* 0x02 - removed rows + added rows (used for values where order doesn't matter). Can only be used with type 0x03.
 
-* For each bond:
+Layout 0x00:
 
-    * Index of first bonded member (uint32)
+* All entries are row major (row by row).
 
-    * Index of second bonded member (uint32)
+Layouts 0x01 and 0x02:
+
+* Base chunk index (varint). Must be a lower index than this chunk. Must be the most recent chunk which
+  contains the same key, within the same chunk type, with layout 0x00. Must be the same type and inner dimension shape.
+
+Layout 0x01, relative to base chunk:
+
+* Number of changed rows (varint).
+* Indices of changed rows, in ascending order (varints), without duplicates, stored as differences to the previous changed index. The first one is stored as it is.
+* Number of deleted rows (varint).
+* Indices of deleted rows, stored in the same way as the indices of changed rows. All indices refer to rows in the base chunk. A row can't be both changed and deleted.
+* Changed rows (type).
+* Number of appended rows (varint).
+* Appended rows (type).
+
+Layout 0x02, relative to base chunk:
+
+* Number of removed rows (varint).
+* Removed rows (type). Each must occur in the base chunk.
+* Number of added rows (varint).
+* Added rows (type). None of them may occur in the base chunk.
+
+Note that types 0x02 and 0x03 when used with deltas: the differences are within the same block of changes,
+not to the base chunk's encoding. Each list (changed, removed, added, ...) is difference encoded on its own.
+The difference encoding of integers and the delta are independent. With 0x03, the removed and added rows
+themselves must also be sorted and without duplicates.
+
+Note that a missing key means that the data is not stored for that chunk. If nothing changed, the key must still be stored, for example as an empty delta (0 changed / 0 deleted / 0 appended, or 0 removed / 0 added).
+
+Note that strings in a delta use their own chunk's string table.
+
+The following keys are currently assigned a special meaning:
+
+* ``title``, type 0x01, 1 row, 1 column -- simulation title (in the per-simulation chunk).
+* ``software``, type 0x01, 1 row, 1 column -- the software name and version of the writer (in any chunk).
+* ``datetime``, type 0x01, 1 row, 1 column -- the date and time when the chunk was written, ISO 8601 in UTC (in any chunk).
+* ``time``, type 0x14, 1 row, 1 column -- simulation time in ps.
+* ``n``, type 0x02, 1 row, 1 column -- number of atoms / beads.
+* ``frame``, type 0x02, 1 row, 1 column -- trajectory frame index, starting at 0.
+* ``name``, type 0x01, 1 column, ``n`` rows -- atom / bead names.
+* ``type``, type 0x01, 1 column, ``n`` rows -- atom / bead types.
+* ``charge``, type 0x13, 1 column, ``n`` rows -- atom / bead charges.
+* ``mass``, type 0x13, 1 column, ``n`` rows -- atom / bead masses.
+* ``edge``, type 0x03, 2 columns -- connectivity graph, stored as i < j pairs, with atom / bead indices starting at 0.
+
+Keys without a dot are considered reserved for future minor versions. Custom keys not in this list must contain a dot. Reader libraries should expose all key/value pairs to the user. Analysis and visualization libraries are free to interpret only the values they need, using their assigned meanings.
+
+Each key must appear at most once in a chunk, in any order. Unknown types, layouts and chunk types are skipped, so new minor versions may add them.
+
+The CRC32 of the compressed data (uint32) is saved after the chunk body's compressed data.
+

@@ -32,9 +32,6 @@ fn rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<detection_template::DetectionTemplate>()?;
     m.add_class::<detection_template_list::DetectionTemplateList>()?;
     m.add_class::<bond_graph::BondGraph>()?;
-    m.add_class::<toptraj::TopTrajFrame>()?;
-    m.add_class::<toptraj::TopTrajReader>()?;
-    m.add_class::<toptraj::TopTrajWriter>()?;
     m.add_class::<parser::Lexer>()?;
     m.add_class::<parser::Token>()?;
     m.add_class::<parser::TokenParseException>()?;
@@ -45,6 +42,15 @@ fn rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<xtc::XTCFrame>()?;
     m.add_function(wrap_pyfunction!(detection::detection, m)?)?;
     m.add_function(wrap_pyfunction!(build_version, m)?)?;
+    let sub = PyModule::new(m.py(), "toptraj")?;
+    sub.add_class::<toptraj::Frame>()?;
+    sub.add_class::<toptraj::Reader>()?;
+    sub.add_class::<toptraj::Writer>()?;
+    m.add_submodule(&sub)?;
+    m.py()
+        .import("sys")?
+        .getattr("modules")?
+        .set_item("martini_daemon.__rust.toptraj", &sub)?;
     Ok(())
 }
 

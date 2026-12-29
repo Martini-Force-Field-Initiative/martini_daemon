@@ -24,9 +24,9 @@ The following Python-accessible classes are defined:
 */
 
 use logos::Logos;
+use pyo3::IntoPyObjectExt;
 use pyo3::exceptions::PyIndexError;
 use pyo3::types::{PyAny, PyNone};
-use pyo3::IntoPyObjectExt;
 use pyo3::{
     exceptions::{PyException, PyValueError},
     prelude::*,

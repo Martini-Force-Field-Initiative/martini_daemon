@@ -10,9 +10,6 @@ from .top_traj import (
 from .top_traj import (
     TopTrajReaderPy as TopTrajReaderPy,
 )
-from .top_traj import (
-    TopTrajWriterPy as TopTrajWriterPy,
-)
 from .trajectory import (
     TrajectoryReader as TrajectoryReader,
 )

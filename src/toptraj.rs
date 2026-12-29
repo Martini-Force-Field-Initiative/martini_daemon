@@ -1,5 +1,6 @@
 use flate2::Compression;
 use flate2::Crc;
+use flate2::CrcReader;
 use flate2::read::ZlibDecoder;
 use flate2::write::ZlibEncoder;
 use pyo3::exceptions::PyAssertionError;
@@ -11,6 +12,7 @@ use pyo3::types::{PyAny, PyList, PySequence, PyType};
 use pyo3_stub_gen::derive::{gen_stub_pyclass, gen_stub_pymethods};
 use std::fs::File;
 use std::fs::OpenOptions;
+use std::io::Cursor;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::u32;
 
@@ -18,42 +20,47 @@ use pyo3::{exceptions::PyException, prelude::*};
 
 use crate::bond_graph::BondGraph;
 
-const MAGIC: [u8; 8] = [0xc0, b'T', b'O', b'P', b'T', b'R', 1, 0];
+const MAGIC: [u8; 6] = [0xc0, b'T', b'O', b'P', b'T', b'R'];
 
-#[derive(Debug, Copy, Clone)]
-enum BufferState {
-    Empty,
-    HeaderWritten,
-    AtomsWritten,
-    BondsWritten,
-}
-
-#[gen_stub_pyclass]
-#[pyclass]
-pub struct TopTrajWriter {
-    buffer: Vec<u8>,
-    buffer_state: BufferState,
-    next_frame: usize,
-    n_atoms: usize,
-    handle: Option<std::fs::File>,
-}
+/* =============== Read / Write helpers ============== */
 
 impl<T> WriteExt for T
 where
     T: Write,
 {
-    fn write_str(&mut self, value: &str) -> std::io::Result<()> {
-        let val_bytes = value.as_bytes();
-        if val_bytes.len() <= 255 {
-            self.write_all(&[val_bytes.len() as u8])?;
-            self.write_all(val_bytes)
-        } else {
-            // number of bytes we can write
-            let trunc = value.floor_char_boundary(255);
-            assert!(trunc <= 255);
-            self.write_all(&[trunc as u8])?;
-            self.write_all(&val_bytes[0..trunc])
+    fn write_varint(&mut self, value: u64) -> std::io::Result<()> {
+        let mut value = value;
+        loop {
+            // pseudocode from https://en.wikipedia.org/wiki/LEB128
+            let mut byte = value & 0x7f;
+            value >>= 7;
+            if value != 0 {
+                byte |= 0x80;
+            }
+            self.write_all(&[byte as u8])?;
+            if value == 0 {
+                break;
+            }
         }
+        Ok(())
+    }
+
+    fn write_zigzag(&mut self, value: i64) -> std::io::Result<()> {
+        // https://gist.github.com/mfuerstenau/ba870a29e16536fdbaba
+        self.write_varint(((value << 1) ^ (value >> 63)) as u64)
+    }
+
+    fn write_str(&mut self, value: &str) -> std::io::Result<()> {
+        self.write_varint(value.len() as u64)?;
+        self.write_all(value.as_bytes())
+    }
+
+    fn write_u8(&mut self, value: u8) -> std::io::Result<()> {
+        self.write_all(&u8::to_le_bytes(value))
+    }
+
+    fn write_u16(&mut self, value: u16) -> std::io::Result<()> {
+        self.write_all(&u16::to_le_bytes(value))
     }
 
     fn write_u32(&mut self, value: u32) -> std::io::Result<()> {
@@ -64,6 +71,22 @@ where
         self.write_all(&u64::to_le_bytes(value))
     }
 
+    fn write_i8(&mut self, value: i8) -> std::io::Result<()> {
+        self.write_all(&i8::to_le_bytes(value))
+    }
+
+    fn write_i16(&mut self, value: i16) -> std::io::Result<()> {
+        self.write_all(&i16::to_le_bytes(value))
+    }
+
+    fn write_i32(&mut self, value: i32) -> std::io::Result<()> {
+        self.write_all(&i32::to_le_bytes(value))
+    }
+
+    fn write_i64(&mut self, value: i64) -> std::io::Result<()> {
+        self.write_all(&i64::to_le_bytes(value))
+    }
+
     fn write_f32(&mut self, value: f32) -> std::io::Result<()> {
         self.write_all(&f32::to_le_bytes(value))
     }
@@ -71,141 +94,95 @@ where
     fn write_f64(&mut self, value: f64) -> std::io::Result<()> {
         self.write_all(&f64::to_le_bytes(value))
     }
-
-    fn write_chunk(&mut self, raw: &[u8]) -> std::io::Result<()> {
-        let mut crc = Crc::new();
-        crc.update(raw);
-        let amount = crc.amount();
-        let crc = crc.sum();
-
-        // FIXME: better buffering with less allocations
-        // this mirrors the old python impl
-        // API change idea: return a Chunk Writer
-        let mut comp_buf = Vec::<u8>::new();
-        let mut z = ZlibEncoder::new(&mut comp_buf, Compression::new(6));
-        let mut written = 0;
-
-        while written < raw.len() {
-            match z.write(&raw[written..])? {
-                0 => {
-                    break;
-                }
-                n => {
-                    written += n;
-                }
-            }
-        }
-        z.try_finish()?;
-        z.finish()?;
-        if written != raw.len() {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::WriteZero,
-                format!(
-                    "Error compressing: only {} bytes of {} were compressed.",
-                    written,
-                    raw.len()
-                ),
-            ));
-        }
-        self.write_u64(comp_buf.len() as u64)?;
-        self.write_u64(raw.len() as u64)?;
-        self.write_all(&comp_buf)?;
-        assert!(raw.len() > u32::MAX as usize || amount == raw.len() as u32);
-        self.write_u32(crc)
-    }
 }
 
 trait WriteExt: Write {
+    /// Write an unsigned LEB128 varint of up to 64 bit integer values.
+    fn write_varint(&mut self, value: u64) -> std::io::Result<()>;
+    /// Write a ZigZag encoded signed varint.
+    fn write_zigzag(&mut self, value: i64) -> std::io::Result<()>;
     /// Write a string, with a single byte length prefix.
     fn write_str(&mut self, value: &str) -> std::io::Result<()>;
+    /// Write a little endian u8.
+    fn write_u8(&mut self, value: u8) -> std::io::Result<()>;
+    /// Write a little endian u16.
+    fn write_u16(&mut self, value: u16) -> std::io::Result<()>;
     /// Write a little endian u32.
     fn write_u32(&mut self, value: u32) -> std::io::Result<()>;
     /// Write a little endian u64.
     fn write_u64(&mut self, value: u64) -> std::io::Result<()>;
+    /// Write a little endian i8.
+    fn write_i8(&mut self, value: i8) -> std::io::Result<()>;
+    /// Write a little endian i16.
+    fn write_i16(&mut self, value: i16) -> std::io::Result<()>;
+    /// Write a little endian i32.
+    fn write_i32(&mut self, value: i32) -> std::io::Result<()>;
+    /// Write a little endian i64.
+    fn write_i64(&mut self, value: i64) -> std::io::Result<()>;
     /// Write a little endian f32.
     fn write_f32(&mut self, value: f32) -> std::io::Result<()>;
     /// Write a little endian f64.
     fn write_f64(&mut self, value: f64) -> std::io::Result<()>;
-    /// Write a compressed chunk.
-    fn write_chunk(&mut self, raw: &[u8]) -> std::io::Result<()>;
-}
-
-struct ChunkReader<'a> {
-    inner: ZlibDecoder<&'a mut dyn Read>,
-    start: u64,
-    raw_len: u64,
-    comp_len: u64,
-    crc32: Crc,
-}
-
-impl<'a> ChunkReader<'a> {
-    fn get_crc(&mut self) -> std::io::Result<u32> {
-        if self.inner.total_out() != self.raw_len || self.inner.total_in() != self.comp_len {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "Not all data in chunk was read. Chunk header possibly invalid.",
-            ));
-        }
-
-        assert!(self.raw_len > u32::MAX as u64 || self.crc32.amount() == self.raw_len as u32);
-        Ok(self.crc32.sum())
-    }
-}
-
-/// Seek file to start + compressed len, read crc32 from file and compare with passed crc32, if provided.
-///
-/// Note: the seeking happens, so we don't make assumptions on how much the uncompressing algo read
-fn seek_to_chunk_end(
-    start: u64,
-    comp_len: u64,
-    crc32: Option<u32>,
-    f: &mut std::fs::File,
-) -> std::io::Result<()> {
-    f.seek(SeekFrom::Start(start + comp_len + 8 + 8))?;
-    let got_crc = f.read_u32()?;
-    if crc32.is_some_and(|crc32| got_crc != crc32) {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "CRC32 Mismatch, the file is likely corrupt.",
-        ));
-    }
-    Ok(())
-}
-
-impl<'a> Read for ChunkReader<'a> {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        let buf = if self.inner.total_out() + buf.len() as u64 > self.raw_len {
-            &mut buf[0..(self.raw_len - self.inner.total_out()) as usize]
-        } else {
-            buf
-        };
-
-        // FIXME: .take() could be more elegant
-        assert!(self.inner.total_out() <= self.raw_len);
-
-        let n = self.inner.read(buf)?;
-
-        if n > 0 {
-            self.crc32.update(&buf[0..n]);
-        }
-
-        Ok(n)
-    }
 }
 
 impl<T> ReadExt for T
 where
     T: Read,
 {
-    fn read_str(&mut self) -> std::io::Result<String> {
-        let mut len = [0u8; 1];
-        self.read_exact(&mut len)?;
-        let len = len[0];
-        // FIXME: check if this does a useless allocation
-        let mut res: Vec<u8> = (0..len).map(|_| 0u8).collect();
-        self.read_exact(&mut res)?;
+    fn read_varint(&mut self) -> std::io::Result<u64> {
+        let mut result: u64 = 0;
+        let mut shift = 0;
+        let mut byte: [u8; 1] = [0];
+        // pseudocode from https://en.wikipedia.org/wiki/LEB128
+        loop {
+            self.read_exact(&mut byte)?;
+            if shift >= 63 && byte[0] > 1 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "Varint too large to read.",
+                ));
+            }
+            result |= (byte[0] as u64 & 0x7f) << shift;
+            if (byte[0] & 0x80) == 0 {
+                break;
+            }
+            shift += 7;
+        }
+        if byte[0] == 0 && shift > 0 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "Varint with leading zeroes.",
+            ));
+        }
+        Ok(result)
+    }
 
-        Ok(String::from_utf8_lossy(&res).to_string())
+    fn read_zigzag(&mut self) -> std::io::Result<i64> {
+        // https://gist.github.com/mfuerstenau/ba870a29e16536fdbaba
+        let i = self.read_varint()?;
+        return Ok(((i >> 1) as i64) ^ -((i & 1) as i64));
+    }
+
+    fn read_str(&mut self) -> std::io::Result<String> {
+        let len = self.read_varint()?;
+        let mut buf = Vec::new();
+        // read to EOF or string len
+        self.by_ref().take(len).read_to_end(&mut buf)?;
+        if buf.len() as u64 != len {
+            return Err(std::io::ErrorKind::UnexpectedEof.into());
+        }
+        String::from_utf8(buf).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+    }
+
+    fn read_u8(&mut self) -> std::io::Result<u8> {
+        let mut buf = [0u8; 1];
+        self.read_exact(&mut buf)?;
+        Ok(u8::from_le_bytes(buf))
+    }
+    fn read_u16(&mut self) -> std::io::Result<u16> {
+        let mut buf = [0u8; 2];
+        self.read_exact(&mut buf)?;
+        Ok(u16::from_le_bytes(buf))
     }
 
     fn read_u32(&mut self) -> std::io::Result<u32> {
@@ -219,6 +196,28 @@ where
         self.read_exact(&mut buf)?;
         Ok(u64::from_le_bytes(buf))
     }
+    fn read_i8(&mut self) -> std::io::Result<i8> {
+        let mut buf = [0u8; 1];
+        self.read_exact(&mut buf)?;
+        Ok(i8::from_le_bytes(buf))
+    }
+    fn read_i16(&mut self) -> std::io::Result<i16> {
+        let mut buf = [0u8; 2];
+        self.read_exact(&mut buf)?;
+        Ok(i16::from_le_bytes(buf))
+    }
+
+    fn read_i32(&mut self) -> std::io::Result<i32> {
+        let mut buf = [0u8; 4];
+        self.read_exact(&mut buf)?;
+        Ok(i32::from_le_bytes(buf))
+    }
+
+    fn read_i64(&mut self) -> std::io::Result<i64> {
+        let mut buf = [0u8; 8];
+        self.read_exact(&mut buf)?;
+        Ok(i64::from_le_bytes(buf))
+    }
 
     fn read_f32(&mut self) -> std::io::Result<f32> {
         let mut buf = [0u8; 4];
@@ -231,33 +230,187 @@ where
         self.read_exact(&mut buf)?;
         Ok(f64::from_le_bytes(buf))
     }
+
+    fn read_into_vec(&mut self) -> std::io::Result<Vec<u8>> {
+        let mut result = Vec::new();
+        self.read_to_end(&mut result)?;
+        return Ok(result);
+    }
 }
 
 trait ReadExt: Read {
+    fn read_varint(&mut self) -> std::io::Result<u64>;
+    fn read_zigzag(&mut self) -> std::io::Result<i64>;
     fn read_str(&mut self) -> std::io::Result<String>;
+    fn read_u8(&mut self) -> std::io::Result<u8>;
+    fn read_u16(&mut self) -> std::io::Result<u16>;
     fn read_u32(&mut self) -> std::io::Result<u32>;
     fn read_u64(&mut self) -> std::io::Result<u64>;
+    fn read_i8(&mut self) -> std::io::Result<i8>;
+    fn read_i16(&mut self) -> std::io::Result<i16>;
+    fn read_i32(&mut self) -> std::io::Result<i32>;
+    fn read_i64(&mut self) -> std::io::Result<i64>;
     fn read_f32(&mut self) -> std::io::Result<f32>;
     fn read_f64(&mut self) -> std::io::Result<f64>;
+    fn read_into_vec(&mut self) -> std::io::Result<Vec<u8>>;
 }
 
-/// Get a reader to read the inner chunk.
-fn get_chunk_reader<'a>(reader: &'a mut std::fs::File) -> std::io::Result<ChunkReader<'a>> {
-    let start = reader.seek(SeekFrom::Current(0))?;
-    let comp_len = reader.read_u64()?;
-    let raw_len = reader.read_u64()?;
+/* ================ Chunk helpers ================== */
+fn crc32(bytes: &[u8]) -> u32 {
+    let mut crc = Crc::new();
+    crc.update(bytes);
+    crc.sum()
+}
 
-    Ok(ChunkReader {
-        inner: ZlibDecoder::new(reader),
-        start,
-        raw_len,
-        comp_len,
-        crc32: Crc::new(),
-    })
+fn write_chunk<T: Write>(
+    mut handle: T,
+    sim_step: u64,
+    header_extra: &[u8],
+    body: &[u8],
+) -> std::io::Result<()> {
+    // Compress chunk first
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(body)?;
+    let compressed = encoder.finish()?;
+
+    let (compression, container) = if compressed.len() < body.len() {
+        (0x01, &compressed[..])
+    } else {
+        (0x00, body)
+    };
+
+    // Construct header middle
+    let mut header = vec![0u8];
+    header.write_varint(container.len() as u64)?;
+    header.write_varint(body.len() as u64)?;
+    header.write_u8(compression)?;
+    header.write_varint(sim_step)?;
+    header.write_all(header_extra)?;
+
+    // Header length, excluding crc and length entry
+    header[0] = u8::try_from(header.len() - 1).map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "Chunk header is longer than 255 bytes.",
+        )
+    })?;
+
+    // Write it to handle
+    handle.write_all(&header)?;
+    handle.write_u32(crc32(&header))?;
+    handle.write_all(container)?;
+    handle.write_u32(crc32(container))
+}
+
+struct ChunkHeader {
+    container_len: u64, // compressed
+    body_len: u64,      // decompressed
+    compression: u8,
+    sim_step: u64,
+    extra: Vec<u8>,
+}
+
+fn read_chunk_header<T: Read>(mut handle: T) -> std::io::Result<Option<ChunkHeader>> {
+    // EOF => None
+    let mut header_len = [0u8];
+    let read = handle.read(&mut header_len)?;
+    if read == 0 {
+        return Ok(None);
+    }
+
+    let mut header = vec![0u8; header_len[0] as usize + 1];
+    header[0] = header_len[0];
+    handle.read_exact(&mut header[1..])?;
+    let crc = handle.read_u32()?;
+    if crc != crc32(&header) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "CRC32 mismatch in header.",
+        ));
+    }
+
+    let mut cursor = Cursor::new(&header[1..]);
+
+    // each line reads the next value ==> order matters
+    Ok(Some(ChunkHeader {
+        container_len: cursor.read_varint()?,
+        body_len: cursor.read_varint()?,
+        compression: cursor.read_u8()?,
+        sim_step: cursor.read_varint()?,
+        extra: cursor.read_into_vec()?,
+    }))
+}
+
+fn read_chunk_body<T: Read>(mut handle: T, header: &ChunkHeader) -> std::io::Result<Vec<u8>> {
+    let mut body = Vec::new();
+    body.try_reserve_exact(header.body_len as usize)?;
+    let mut data = CrcReader::new(handle.by_ref().take(header.container_len));
+
+    let crc = match header.compression {
+        0x00 => {
+            // Uncompressed
+            data.read_to_end(&mut body)?;
+            if body.len() != header.body_len as usize || header.body_len != header.container_len {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "Header length values invalid.",
+                ));
+            }
+            data.crc().sum()
+        }
+        0x01 => {
+            // Zlib
+            let mut decoder = ZlibDecoder::new(data);
+            // only allow decompressing 1 more than body len
+            decoder
+                .by_ref()
+                // added here so it never decompresses more than expected on malicious input
+                // +1 so zlib terminates the decompression, rather than .take
+                .take(header.body_len.saturating_add(1))
+                .read_to_end(&mut body)?;
+            if decoder.total_out() != header.body_len || decoder.total_in() != header.container_len
+            {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "Header length values invalid.",
+                ));
+            }
+            decoder.get_ref().crc().sum()
+        }
+        _ => {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "Compression type unknown.",
+            ));
+        }
+    };
+
+    if handle.read_u32()? != crc {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "CRC32 mismatch in body.",
+        ));
+    }
+
+    return Ok(body);
+}
+
+/* ==================== Chunk Builder =================== */
+
+/* ====================== Writer ==================== */
+
+/// Simple .toptraj Writer.
+#[gen_stub_pyclass]
+#[pyclass]
+pub struct Writer {
+    body: Vec<u8>,
+    next_frame: usize,
+    n_atoms: usize,
+    handle: Option<std::fs::File>,
 }
 
 // helpers
-impl TopTrajWriter {
+impl Writer {
     fn write_frame_bonds_bond_list(&mut self, bonds: Vec<(u32, u32)>) -> PyResult<()> {
         // FIXME optimize
         let mut bond_graph = BondGraph::new(self.n_atoms);
@@ -293,7 +446,7 @@ impl TopTrajWriter {
 // python API
 #[gen_stub_pymethods]
 #[pymethods]
-impl TopTrajWriter {
+impl Writer {
     /// Create a Topology Trajectory Writer.
     ///
     /// Note: this class owns a file handle. Call .finish() or use a context manager!
@@ -405,7 +558,7 @@ impl TopTrajWriter {
         };
         Ok(Self {
             buffer: Vec::new(),
-            buffer_state: BufferState::Empty,
+            // buffer_state: BufferState::Empty,
             next_frame,
             n_atoms,
             handle: Some(handle),
@@ -490,7 +643,7 @@ impl TopTrajWriter {
         self.buffer.write_u32(n_atoms)?;
         self.buffer.write_u64(sim_step)?;
         self.buffer.write_f64(time_ps)?;
-        self.buffer_state = BufferState::HeaderWritten;
+        // self.buffer_state = BufferState::HeaderWritten;
 
         Ok(())
     }
@@ -511,14 +664,14 @@ impl TopTrajWriter {
         #[gen_stub(override_type(type_repr = "list[float]"))] charges: Bound<'py, PySequence>,
         #[gen_stub(override_type(type_repr = "list[float]"))] masses: Bound<'py, PySequence>,
     ) -> PyResult<()> {
-        match self.buffer_state {
-            BufferState::HeaderWritten => (),
-            _ => {
-                return Err(PyException::new_err(
-                    "write_frame_atoms() must be only called after calling new_frame().",
-                ));
-            }
-        }
+        // match self.buffer_state {
+        //     BufferState::HeaderWritten => (),
+        //     _ => {
+        //         return Err(PyException::new_err(
+        //             "write_frame_atoms() must be only called after calling new_frame().",
+        //         ));
+        //     }
+        // }
         let n_atoms = self.n_atoms;
         if names.len()? != n_atoms
             || atom_types.len()? != n_atoms
@@ -558,7 +711,7 @@ impl TopTrajWriter {
             let mass: f32 = mass.extract()?;
             self.buffer.write_f32(mass)?;
         }
-        self.buffer_state = BufferState::AtomsWritten;
+        // self.buffer_state = BufferState::AtomsWritten;
         Ok(())
     }
 
@@ -586,14 +739,14 @@ impl TopTrajWriter {
     ///
     /// Note: will automatically flush after finishing the frame.
     fn write_frame(&mut self) -> PyResult<()> {
-        match self.buffer_state {
-            BufferState::BondsWritten => (),
-            _ => {
-                return Err(PyException::new_err(
-                    "write_frame() must be only called after calling write_frame_bonds().",
-                ));
-            }
-        }
+        // match self.buffer_state {
+        //     BufferState::BondsWritten => (),
+        //     _ => {
+        //         return Err(PyException::new_err(
+        //             "write_frame() must be only called after calling write_frame_bonds().",
+        //         ));
+        //     }
+        // }
 
         let Some(handle) = &mut self.handle else {
             return Err(PyOSError::new_err("Writer is already closed."));
@@ -603,15 +756,15 @@ impl TopTrajWriter {
         handle.flush()?;
 
         self.buffer.clear();
-        self.buffer_state = BufferState::Empty;
+        // self.buffer_state = BufferState::Empty;
         self.next_frame += 1;
         Ok(())
     }
 
     fn debug_print(&self) {
-        println!("TopTrajWriter debugprint");
+        println!("Writer debugprint");
         println!("buffer: {:?}", self.buffer);
-        println!("buffer state: {:?}", self.buffer_state);
+        // println!("buffer state: {:?}", self.buffer_state);
         println!(
             "next_frame: {:?} n_atoms: {:?} handle: {:?}",
             self.next_frame, self.n_atoms, self.handle
@@ -619,9 +772,10 @@ impl TopTrajWriter {
     }
 }
 
+/* ========================== Frame ====================== */
 #[gen_stub_pyclass]
 #[pyclass]
-pub struct TopTrajFrame {
+pub struct Frame {
     #[pyo3(get)]
     frame_index: u32,
     #[pyo3(get)]
@@ -649,7 +803,7 @@ pub struct TopTrajFrame {
 
 #[gen_stub_pymethods]
 #[pymethods]
-impl TopTrajFrame {
+impl Frame {
     #[getter]
     fn names(&mut self, py: Python<'_>) -> PyResult<Py<PyList>> {
         match &mut self.names_py {
@@ -752,9 +906,10 @@ impl TopTrajFrame {
     }
 }
 
+/* ==================== Reader ================== */
 #[gen_stub_pyclass]
 #[pyclass]
-pub struct TopTrajReader {
+pub struct Reader {
     #[pyo3(get)]
     path: String,
     #[pyo3(get)]
@@ -781,7 +936,7 @@ pub struct TopTrajReader {
     handle: Option<std::fs::File>,
 }
 
-impl TopTrajReader {
+impl Reader {
     fn handle(&mut self) -> PyResult<&mut File> {
         match &mut self.handle {
             Some(handle) => Ok(handle),
@@ -792,9 +947,9 @@ impl TopTrajReader {
 
 #[gen_stub_pymethods]
 #[pymethods]
-impl TopTrajReader {
+impl Reader {
     #[new]
-    /// Create a new TopTrajReader.
+    /// Create a new Reader.
     fn new(path: String, py: Python<'_>) -> PyResult<Self> {
         let mut handle = std::fs::File::open(path.clone())?;
 
@@ -902,7 +1057,7 @@ impl TopTrajReader {
     /// Read a frame from the toptraj file.
     ///
     /// :return: A toptraj frame, or None if finished.
-    fn read_frame(&mut self) -> PyResult<Option<TopTrajFrame>> {
+    fn read_frame(&mut self) -> PyResult<Option<Frame>> {
         if self.handle()?.seek(SeekFrom::Current(0))? >= *self.frame_offsets.last().unwrap() {
             return Ok(None);
         }
@@ -932,7 +1087,7 @@ impl TopTrajReader {
             bonds.push((chunk.read_u32()?, chunk.read_u32()?));
         }
 
-        let frame = TopTrajFrame {
+        let frame = Frame {
             frame_index,
             sim_step,
             sim_time,

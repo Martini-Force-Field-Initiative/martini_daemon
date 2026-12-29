@@ -11,7 +11,12 @@ from ..__rust import PeriodicBox
 # increment the last byte each time the checkpoint format changes
 # also increment if any reporter's output changes that we depend on -- notably ReactionReporter at the moment
 # also increment if .top / .rx reaction template syntax changes
-MAGIC = b"\xc0DMNCK\x00\x01"
+#
+# History of versions:
+# 0001 - original file
+# 0002 - toptraj v1.0 -> v2.0, daemon 0.2 -> 0.3
+#
+MAGIC = b"\xc0DMNCK\x00\x02"
 
 
 def write_checkpoint(
